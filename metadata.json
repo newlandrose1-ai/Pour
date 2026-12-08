@@ -1,0 +1,6 @@
+{
+  "name": "Bread Dealer — Flour Pouring Prototype",
+  "description": "Vertical-slice playable prototype of the Bread Dealer FlourPouring minigame obeying fixed-price overfill waste, manual submit, modifier doctrine, and FulfillmentManager settlement contracts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,3394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Bread Dealer — Flour Weighing</title>
+  <style>
+    :root {
+      --outline: #241914;
+      --backdrop: #1a1411;
+      --bench-dark: #2c221d;
+      --steel-light: #9ca2a6;
+      --steel-mid: #6e7479;
+      --steel-dark: #494e53;
+      --iron-plate: #3d4146;
+      --paper: #f3e8cf;
+      --paper-edge: #cab893;
+      --cream: #fbf4e4;
+      --amber: #e29d3e;
+      --amber-deep: #9c5b18;
+      --sage: #5ca66e;
+      --sage-deep: #245732;
+      --brick: #c94e4a;
+      --brick-deep: #7a2623;
+      --pink: #d97c84;
+      --muted-ink: #6a584a;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      overflow-x: hidden;
+      background: var(--backdrop);
+      color: var(--outline);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      line-height: 1.35;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      padding:
+        max(8px, env(safe-area-inset-top))
+        max(8px, env(safe-area-inset-right))
+        max(12px, env(safe-area-inset-bottom))
+        max(8px, env(safe-area-inset-left));
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      display: grid;
+      gap: 10px;
+    }
+
+    /* =====================================================================
+       MOBILE-FIRST PORTRAIT STATION (Single Focused Vertical Bench)
+       ===================================================================== */
+    .station {
+      display: grid;
+      grid-template-columns: 1fr;
+      grid-template-areas:
+        "request"
+        "bench"
+        "pourpad"
+        "utility";
+      background: var(--bench-dark);
+      border: 3px solid var(--outline);
+      box-shadow: 4px 4px 0 #100c0a;
+      min-width: 0;
+    }
+
+    /* 1. Compact Top Status Band: Deadline + Zero-Shift Outcome Stamp */
+    .station-request {
+      grid-area: request;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 44px;
+      padding: 6px 8px;
+      background: #31251f;
+      border-bottom: 3px solid var(--outline);
+      min-width: 0;
+    }
+
+    /* Compact Deadline Timer */
+    .rush-timer {
+      flex: 1;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      min-width: 0;
+      padding: 5px 9px;
+      background: #261e19;
+      border: 2px solid var(--outline);
+      box-shadow: inset 0 0 0 1px #4f4034;
+      color: #e8dcc6;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      font-variant-numeric: tabular-nums;
+      gap: 8px;
+    }
+
+    .rush-timer > span:last-child {
+      font-size: clamp(14px, 3.8vw, 17px);
+      line-height: 1.1;
+      letter-spacing: 0;
+    }
+
+    .rush-timer.rush-near {
+      background: #332418;
+      box-shadow: inset 0 0 0 1px #b5762c;
+      color: #f4cf82;
+    }
+
+    .rush-timer.rush-critical {
+      background: #421f1c;
+      box-shadow: inset 0 0 0 1px var(--brick);
+      color: #fbe1de;
+    }
+
+    .rush-timer.rush-paused {
+      background: #212e24;
+      box-shadow: inset 0 0 0 1px var(--sage);
+      color: #cfe4d3;
+    }
+
+    .rush-timer.hidden { display: none; }
+
+    /* Zero-shift Post-Submit Outcome Stamp */
+    .outcome-stamp {
+      position: absolute;
+      inset: 4px;
+      z-index: 5;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      border: 2px solid var(--outline);
+      box-shadow: 2px 2px 0 var(--outline);
+      font-size: 12px;
+      pointer-events: none;
+    }
+
+    .outcome-stamp.hidden { display: none; }
+
+    .outcome-inband { background: #c8d6c4; color: #1d3221; }
+    .outcome-underfill { background: #dfc9a2; color: #472d0e; }
+    .outcome-overfill { background: #d9b0ad; color: #521a18; }
+    .outcome-perfect {
+      background: #e6d6a6;
+      color: #292012;
+      box-shadow: 2px 2px 0 var(--outline), inset 0 0 0 2px #a95a61;
+    }
+
+    .stamp-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .stamp-late {
+      padding: 1px 5px;
+      background: var(--brick-deep);
+      color: var(--cream);
+      border: 1px solid var(--outline);
+      font-size: 10px;
+    }
+
+    .stamp-late.hidden { display: none; }
+
+    .stamp-weight {
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    /* 2. Weighing Bench Canvas + Integrated Scale-Adjacent Order Slip */
+    .bench-viewport {
+      grid-area: bench;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #191310;
+      border-bottom: 3px solid var(--outline);
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: pointer;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .bench-frame {
+      position: relative;
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      aspect-ratio: 16 / 10;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      touch-action: none;
+    }
+
+    /* Integrated Physical Order Slip (Directly Above Dial in Portrait, Beside Scale in Landscape/Desktop) */
+    .order-slip {
+      position: absolute;
+      right: 2%;
+      top: 20%;
+      z-index: 3;
+      min-width: 82px;
+      max-width: 35%;
+      padding: 5px 8px 5px 10px;
+      background: #f2e6cb;
+      border: 2px solid var(--outline);
+      box-shadow: 2px 2px 0 var(--outline), inset -3px -3px 0 #e3d3ae;
+      color: var(--outline);
+      pointer-events: auto;
+      cursor: default;
+      transition: background-color 480ms ease-out, border-color 480ms ease-out, box-shadow 480ms ease-out;
+    }
+
+    .order-slip.is-new-order {
+      background: #fdf6e2;
+      border-color: #c88324;
+      box-shadow: 0 0 0 2px rgba(226, 157, 62, 0.45), 2px 2px 0 var(--outline), inset -3px -3px 0 #ecd9ad;
+      transition: none;
+    }
+
+    .order-slip::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 8px;
+      height: 8px;
+      background: linear-gradient(135deg, #281e17 48%, #ccb88f 50%);
+    }
+
+    .slip-pin {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      width: 6px;
+      height: 6px;
+      background: #a95a61;
+      border: 1px solid var(--outline);
+    }
+
+    .slip-head-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+      padding-right: 9px;
+      border-bottom: 1px solid #cbb993;
+      padding-bottom: 2px;
+      margin-bottom: 2px;
+    }
+
+    .slip-customer {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted-ink);
+      text-transform: capitalize;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .slip-tolerance {
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--muted-ink);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .slip-request {
+      font-size: clamp(19px, 5.4vw, 26px);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      color: var(--outline);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .pour-hint {
+      position: absolute;
+      right: 8px;
+      top: 6px;
+      padding: 2px 6px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--paper);
+      background: rgba(25, 19, 16, 0.84);
+      border: 1px solid #594436;
+      pointer-events: none;
+    }
+
+    .pour-hint.hidden { display: none; }
+
+    /* 3. Lower Thumb-Reach Pour / Tear Apron (Zero Scale Occlusion) */
+    .pour-apron {
+      grid-area: pourpad;
+      padding: 8px;
+      background: #271e19;
+      border-bottom: 2px solid var(--outline);
+    }
+
+    .pour-pad {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 92px;
+      background: linear-gradient(180deg, #3c4045 0%, #2b2f33 100%);
+      border: 3px solid var(--outline);
+      box-shadow: inset 0 2px 0 #5b6167, 0 2px 0 #140f0c;
+      color: var(--cream);
+      cursor: pointer;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      overflow: hidden;
+      transition: transform 40ms linear;
+    }
+
+    .pour-pad.is-pouring {
+      transform: translateY(1px);
+      background: linear-gradient(180deg, #33373b 0%, #24272b 100%);
+      border-color: #d99b38;
+      box-shadow: inset 0 3px 8px rgba(10, 7, 5, 0.78), inset 0 0 0 1px #9c5b18;
+    }
+
+    .pour-pad.is-bag-alert {
+      background: linear-gradient(180deg, #4b3928 0%, #33261a 100%);
+      border-color: #c88e42;
+      box-shadow: inset 0 2px 0 #70553b, 0 2px 0 #140f0c;
+    }
+
+    .pour-pad.is-settled {
+      opacity: 0.72;
+      cursor: default;
+    }
+
+    .tx-cue {
+      padding: 5px 9px 4px;
+      background: rgba(24, 18, 15, 0.78);
+      border-bottom: 1px solid #493b30;
+      color: #d6c8b2;
+      font-size: 11px;
+      display: grid;
+      gap: 4px;
+      pointer-events: none;
+    }
+
+    .tx-cue-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 700;
+    }
+
+    .tx-cue-bar {
+      height: 4px;
+      background: #3a2d25;
+      overflow: hidden;
+    }
+
+    .tx-cue-fill {
+      height: 100%;
+      width: 0%;
+      background: #d99b38;
+      transition: none;
+    }
+
+    .tx-cue.committing {
+      color: #f4cf82;
+    }
+
+    .tx-cue.bag-alert {
+      color: #f3d2d5;
+    }
+
+    .tx-cue.bag-alert .tx-cue-fill {
+      background: #e29d3e;
+    }
+
+    .pad-face {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 8px 12px;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .pad-primary {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--paper);
+      text-shadow: 0 1px 0 #16110e;
+    }
+
+    .pad-sub {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: #b7a994;
+    }
+
+    /* 4. Quiet Separated Utility Row (44px+ comfortable touch targets) */
+    .station-utility {
+      grid-area: utility;
+      padding: 6px 8px 8px;
+      background: #231b17;
+    }
+
+    .utility-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .quiet-btn {
+      flex: 1;
+      min-height: 44px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 10px;
+      background: var(--iron-plate);
+      color: #d6cbb8;
+      border: 2px solid var(--outline);
+      box-shadow: inset 0 1px 0 #555b61;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .quiet-btn:active {
+      transform: translateY(1px);
+    }
+
+    .quiet-btn.muted { color: #8c8273; }
+
+    /* Taller Portrait Phones (give extra thumb grip room without resizing canvas) */
+    @media (orientation: portrait) and (min-height: 740px) and (max-width: 719px) {
+      .pour-pad {
+        min-height: 112px;
+      }
+      .station-request {
+        padding: 8px 10px;
+      }
+    }
+
+    /* =====================================================================
+       PORTRAIT TABLET (720px – 899px width in portrait): Spacious Single-Column
+       ===================================================================== */
+    @media (min-width: 720px) and (max-width: 899px) and (orientation: portrait) {
+      .wrap {
+        max-width: 700px;
+      }
+      .station-request {
+        padding: 9px 12px;
+      }
+      .pour-pad {
+        min-height: 104px;
+      }
+      .order-slip {
+        padding: 7px 11px 7px 13px;
+      }
+      .slip-customer { font-size: 11px; }
+      .slip-tolerance { font-size: 10px; }
+      .slip-request { font-size: 26px; }
+    }
+
+    /* =====================================================================
+       SHORT LANDSCAPE PHONES (e.g. 844x390, 667x375):
+       Single-Viewport Side-by-Side Within 100dvh, Order Slip Beside Scale Dial
+       ===================================================================== */
+    @media (max-height: 520px) and (orientation: landscape) {
+      body {
+        padding:
+          max(4px, env(safe-area-inset-top))
+          max(8px, env(safe-area-inset-right))
+          max(6px, env(safe-area-inset-bottom))
+          max(8px, env(safe-area-inset-left));
+      }
+
+      .wrap {
+        max-width: 100%;
+        gap: 8px;
+      }
+
+      .station {
+        grid-template-columns: minmax(0, 1fr) minmax(204px, 248px);
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        grid-template-areas:
+          "bench request"
+          "bench pourpad"
+          "bench utility";
+        height: calc(100dvh - max(10px, env(safe-area-inset-top) + env(safe-area-inset-bottom)));
+        max-height: 490px;
+      }
+
+      .bench-viewport {
+        border-bottom: none;
+        border-right: 3px solid var(--outline);
+        height: 100%;
+      }
+
+      .bench-frame {
+        width: auto;
+        height: 100%;
+        max-width: 100%;
+        max-height: 100%;
+      }
+
+      /* Workbench placement directly beside the scale dial */
+      .order-slip {
+        top: auto;
+        bottom: 15%;
+        left: 77%;
+        right: auto;
+        min-width: 92px;
+        max-width: 21.5%;
+        padding: 6px 9px 6px 11px;
+      }
+
+      .slip-request {
+        font-size: clamp(18px, 3vw, 24px);
+      }
+
+      .station-request {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+        min-height: 50px;
+        padding: 6px 8px;
+        border-bottom: 2px solid var(--outline);
+      }
+
+      .rush-timer {
+        padding: 5px 8px;
+      }
+
+      .rush-timer > span:last-child {
+        font-size: 14px;
+      }
+
+      .outcome-stamp {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+        padding: 5px 8px;
+      }
+
+      .pour-apron {
+        display: flex;
+        padding: 6px 8px;
+        border-bottom: 2px solid var(--outline);
+      }
+
+      .pour-pad {
+        width: 100%;
+        min-height: 76px;
+        height: 100%;
+      }
+
+      .pad-primary {
+        font-size: 12px;
+      }
+
+      .pad-sub {
+        display: none;
+      }
+
+      .station-utility {
+        padding: 6px 8px;
+      }
+
+      .quiet-btn {
+        min-height: 40px;
+        padding: 5px 8px;
+        font-size: 11px;
+      }
+    }
+
+    /* =====================================================================
+       TABLET LANDSCAPE & DESKTOP (>= 720px & height > 520px, excluding portrait tablet)
+       ===================================================================== */
+    @media (min-width: 720px) and (min-height: 521px) and (orientation: landscape),
+           (min-width: 900px) and (min-height: 521px) {
+      body {
+        padding: 18px 14px 28px;
+      }
+
+      .wrap {
+        gap: 12px;
+      }
+
+      .station {
+        grid-template-columns: minmax(0, 1.85fr) 252px;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        grid-template-areas:
+          "bench request"
+          "bench pourpad"
+          "bench utility";
+      }
+
+      .bench-viewport {
+        border-bottom: none;
+        border-right: 3px solid var(--outline);
+      }
+
+      /* Adjacent workbench placement level with the analog scale dial */
+      .order-slip {
+        top: auto;
+        bottom: 15%;
+        left: 77%;
+        right: auto;
+        min-width: 100px;
+        max-width: 21.5%;
+        padding: 7px 10px 7px 12px;
+      }
+
+      .slip-customer { font-size: 11px; }
+      .slip-tolerance { font-size: 10px; }
+      .slip-request {
+        font-size: clamp(20px, 2.6vw, 26px);
+      }
+
+      .station-request {
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-start;
+        gap: 9px;
+        min-height: 0;
+        padding: 12px 12px 8px;
+        border-bottom: none;
+      }
+
+      .rush-timer {
+        flex: none;
+        padding: 7px 10px;
+        font-size: 12px;
+      }
+
+      .rush-timer > span:last-child {
+        font-size: 15px;
+      }
+
+      /* In spacious right column, outcome stamp sits calmly in-flow under deadline */
+      .outcome-stamp {
+        position: static;
+        inset: auto;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 3px;
+        padding: 9px 10px;
+      }
+
+      .stamp-head {
+        justify-content: space-between;
+        font-size: 14px;
+      }
+
+      .stamp-weight {
+        font-size: 12px;
+      }
+
+      .pour-apron {
+        display: flex;
+        align-items: flex-end;
+        padding: 8px 12px;
+        background: #31251f;
+        border-bottom: none;
+      }
+
+      .pour-pad {
+        width: 100%;
+        min-height: 116px;
+      }
+
+      .station-utility {
+        padding: 4px 12px 12px;
+        background: #31251f;
+      }
+    }
+
+    /* =====================================================================
+       COLLAPSED SETTLEMENT & DEVELOPER DRAWER (Mobile-Safe Wrapping & Targets)
+       ===================================================================== */
+    .dev-drawer {
+      background: #271f1a;
+      border: 2px solid var(--outline);
+      color: #ded2be;
+      padding: 0 12px;
+      font-size: 12px;
+      min-width: 0;
+      overflow-x: hidden;
+    }
+
+    .dev-drawer > summary {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #bfa982;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    .dev-body {
+      padding-bottom: 12px;
+      margin-top: 4px;
+      display: grid;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .dev-section-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #bfa982;
+      margin-bottom: 6px;
+    }
+
+    .settlement-box,
+    .perf-box {
+      padding: 8px;
+      background: #1d1613;
+      border: 1px solid #4d3c32;
+      min-width: 0;
+    }
+
+    .settlement-box.hidden { display: none; }
+
+    .kv-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+      margin-bottom: 6px;
+    }
+
+    .kv-table td {
+      padding: 4px;
+      border-bottom: 1px solid #352922;
+      word-break: break-word;
+    }
+
+    .kv-table td:last-child {
+      text-align: right;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .perf-note {
+      margin: 6px 0 0;
+      font-size: 10px;
+      color: #9e8f79;
+    }
+
+    .mod-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .mod-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      min-height: 44px;
+      padding: 8px;
+      background: #1d1613;
+      border: 1px solid #4d3c32;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .mod-item input {
+      width: 18px;
+      height: 18px;
+      margin: 1px 0 0;
+      flex-shrink: 0;
+    }
+
+    .preset-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .preset-row button,
+    .budget-row button {
+      min-height: 44px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 8px;
+      background: #332721;
+      color: #e9ddc8;
+      border: 1px solid #5c483c;
+      cursor: pointer;
+    }
+
+    .budget-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .preset-row button.active-preset,
+    .budget-row button.active-preset {
+      background: var(--paper);
+      color: var(--outline);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    @media (max-width: 520px) {
+      .mod-grid { grid-template-columns: 1fr; }
+      .form-grid { grid-template-columns: 1fr; }
+      .preset-row { grid-template-columns: 1fr; }
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 11px;
+      color: #c8b89f;
+      min-width: 0;
+    }
+
+    .field input {
+      font-family: inherit;
+      font-size: 14px;
+      min-height: 40px;
+      padding: 6px 8px;
+      background: #1a1411;
+      color: var(--cream);
+      border: 1px solid #5c483c;
+      width: 100%;
+    }
+
+    .apply-btn {
+      min-height: 46px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 10px;
+      background: #d99b38;
+      color: var(--outline);
+      border: 2px solid var(--outline);
+      cursor: pointer;
+    }
+
+    pre {
+      margin: 4px 0 0;
+      padding: 8px;
+      background: #16110e;
+      border: 1px solid #45362c;
+      color: #d8c8ad;
+      font-size: 11px;
+      max-width: 100%;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="station" aria-label="Bakery Weighing Station">
+      <!-- 1. Compact Deadline Strip & Zero-Shift Stamp -->
+      <div class="station-request">
+        <div id="rushTimerBox" class="rush-timer">
+          <span id="rushLabelText">DEADLINE</span>
+          <span id="rushTimeText">10.0s</span>
+        </div>
+
+        <div id="outcomeStamp" class="outcome-stamp hidden" aria-live="polite">
+          <div class="stamp-head">
+            <span id="verdictTitle">In Band</span>
+            <span id="verdictLate" class="stamp-late hidden">Late</span>
+          </div>
+          <div id="stampWeight" class="stamp-weight">500.0 g / 500 g</div>
+        </div>
+      </div>
+
+      <!-- 2. Unobstructed Weighing Bench Scene + Integrated Scale-Adjacent Order Slip -->
+      <div id="pourStage" class="bench-viewport" role="region" aria-label="Weighing station canvas (hold to pour)">
+        <div class="bench-frame">
+          <canvas id="pourCanvas" width="400" height="250"></canvas>
+          <div id="orderSlip" class="order-slip" aria-label="Customer order slip">
+            <div class="slip-pin" aria-hidden="true"></div>
+            <div class="slip-head-row">
+              <span id="slipCustomer" class="slip-customer">Marlene</span>
+              <span id="slipTolerance" class="slip-tolerance">±5%</span>
+            </div>
+            <div id="slipRequest" class="slip-request">500 g</div>
+          </div>
+          <div id="pourHint" class="pour-hint">Hold bench or pad</div>
+        </div>
+      </div>
+
+      <!-- 3. Dedicated Thumb-Reach Pour & Tear-Open Apron -->
+      <div class="pour-apron">
+        <div id="pourPad" class="pour-pad" role="button" tabindex="0" aria-label="Hold to pour flour, or drag across pad when bag is sealed">
+          <div id="txCue" class="tx-cue" aria-live="polite">
+            <div class="tx-cue-row">
+              <span id="txCueLabel">Hold pad or bench to pour</span>
+              <span id="txCueTime"></span>
+            </div>
+            <div class="tx-cue-bar"><div id="txCueFill" class="tx-cue-fill"></div></div>
+          </div>
+          <div class="pad-face">
+            <span id="padPrimaryText" class="pad-primary">HOLD TO POUR</span>
+            <span id="padSubText" class="pad-sub">Keep dial unobstructed • release stops</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Quiet Separated Utility Controls -->
+      <div class="station-utility">
+        <div class="utility-row">
+          <button id="resetBtn" class="quiet-btn" type="button">Reset</button>
+          <button id="soundToggleBtn" class="quiet-btn" type="button" aria-pressed="true">Sound: ON</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Collapsed Settlement & Developer Debug Drawer -->
+    <details id="devDrawer" class="dev-drawer" aria-label="Settlement and Developer Debug">
+      <summary>Settlement &amp; Debug Tools</summary>
+      <div class="dev-body">
+        <div id="settlementBox" class="settlement-box hidden" aria-live="polite">
+          <div class="dev-section-label">Last Settlement Preview (True Weight)</div>
+          <table class="kv-table">
+            <tbody id="resultsTableBody"></tbody>
+          </table>
+          <pre id="returnedJson"></pre>
+        </div>
+
+        <div class="perf-box">
+          <div class="dev-section-label">Live Telemetry (Debug Only)</div>
+          <table class="kv-table">
+            <tbody>
+              <tr><td>Transaction State</td><td id="dbgTxState">--</td></tr>
+              <tr><td>True Weight / Shown Dial</td><td id="dbgWeights">0.0 g / 0.0 g</td></tr>
+              <tr><td>Actual Tolerance Band</td><td id="dbgActualBand">--</td></tr>
+              <tr><td>Visual Guide Band (Non-Auth)</td><td id="dbgGuideBand">--</td></tr>
+              <tr><td>Bag State &amp; Remaining</td><td id="dbgBagInfo">--</td></tr>
+              <tr><td>Rapid-Tip Sequence</td><td id="dbgTipInfo">0 (rest 0.00s)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="perf-box">
+          <div class="dev-section-label">Render &amp; Lifecycle Instrumentation</div>
+          <table class="kv-table">
+            <tbody id="perfTableBody">
+              <tr><td>rAF Frame Interval (latest / p50 / p95)</td><td id="perfFrameStats">--</td></tr>
+              <tr><td>Active Particles (stream + perfect / pool)</td><td id="perfParticleStats">0 / 88</td></tr>
+              <tr><td>Canvas Backing Size</td><td id="perfCanvasSize">400 x 250</td></tr>
+              <tr><td>Lifecycle (loops / caches / resets / next)</td><td id="perfLifecycle">1 / 2 / 0 / 0</td></tr>
+            </tbody>
+          </table>
+          <div class="budget-row" aria-label="Cosmetic particle budget">
+            <button id="budgetNormalBtn" type="button" class="active-preset">Cosmetics: Normal</button>
+            <button id="budgetLowBtn" type="button">Cosmetics: Low</button>
+          </div>
+          <p class="perf-note">
+            Frame intervals measure requestAnimationFrame callback spacing, not GPU render time or hardware input latency.
+          </p>
+        </div>
+
+        <div>
+          <div class="dev-section-label">Session Modifiers (Hands / Eyes / Pressure)</div>
+          <div id="modifierToggles" class="mod-grid"></div>
+        </div>
+
+        <div>
+          <div class="dev-section-label">Order Presets</div>
+          <div id="presetButtons" class="preset-row"></div>
+        </div>
+
+        <div>
+          <div class="dev-section-label">Order &amp; Mechanic Tuning</div>
+          <div class="form-grid">
+            <label class="field">
+              <span>Customer ID</span>
+              <input id="inputCustomerId" type="text" />
+            </label>
+            <label class="field">
+              <span>Target Weight (g)</span>
+              <input id="inputTargetWeight" type="number" step="10" min="10" />
+            </label>
+            <label class="field">
+              <span>Tolerance Pct (0.05 = 5%)</span>
+              <input id="inputTolerancePct" type="number" step="0.005" min="0.005" max="0.5" />
+            </label>
+            <label class="field">
+              <span>Fixed Sale Price ($)</span>
+              <input id="inputSalePrice" type="number" step="1" min="1" />
+            </label>
+            <label class="field">
+              <span>Ingredient / Gram</span>
+              <input id="inputIngredientPerGram" type="number" step="0.05" min="0.01" />
+            </label>
+            <label class="field">
+              <span>Debug Unit Cost ($)</span>
+              <input id="inputUnitCost" type="number" step="0.5" min="0" />
+            </label>
+            <label class="field">
+              <span>Baseline Flow (g/s)</span>
+              <input id="inputPourRate" type="number" step="5" min="20" max="500" />
+            </label>
+            <label class="field">
+              <span>Ramp-In Duration (s)</span>
+              <input id="inputRampDur" type="number" step="0.02" min="0.02" max="1" />
+            </label>
+            <label class="field">
+              <span>Rapid Restart Window (s)</span>
+              <input id="inputRapidWin" type="number" step="0.05" min="0.1" max="2" />
+            </label>
+            <label class="field">
+              <span>Surge Step / Max</span>
+              <input id="inputSurgeStep" type="number" step="0.05" min="0" max="2" />
+            </label>
+            <label class="field">
+              <span>Max Surge Cap</span>
+              <input id="inputSurgeMax" type="number" step="0.1" min="0" max="4" />
+            </label>
+            <label class="field">
+              <span>Rest Recovery (s)</span>
+              <input id="inputTipRecover" type="number" step="0.05" min="0.2" max="5" />
+            </label>
+            <label class="field">
+              <span>Bag Capacity (g)</span>
+              <input id="inputBagCap" type="number" step="50" min="100" max="5000" />
+            </label>
+            <label class="field">
+              <span>Auto-Commit Delay (s)</span>
+              <input id="inputAutoCommit" type="number" step="0.05" min="0.3" max="5" />
+            </label>
+            <label class="field">
+              <span>Guide Width (g)</span>
+              <input id="inputGuideWidth" type="number" step="10" min="80" max="500" />
+            </label>
+            <label class="field">
+              <span>Guide Max Offset Ratio</span>
+              <input id="inputGuideOffset" type="number" step="0.05" min="0" max="0.9" />
+            </label>
+          </div>
+        </div>
+
+        <button id="applyDebugBtn" class="apply-btn" type="button">Apply &amp; Reset</button>
+
+        <div>
+          <div class="dev-section-label">Current Order Contract</div>
+          <pre id="orderJson"></pre>
+        </div>
+      </div>
+    </details>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =====================================================================
+      // 1. TUNING & CONSTANTS
+      // =====================================================================
+      const DEBUG_UNIT_COST = 1;
+      const SCENE_W = 400;
+      const SCENE_H = 250;
+      const MAX_STREAM_PARTICLES = 64;
+      const MAX_PERFECT_PARTICLES = 24;
+      const FRAME_RING_SIZE = 120;
+
+      const TUNING = {
+        SCALE_MIN_G: 0,
+        SCALE_MAX_G: 1200,
+        BASELINE_POUR_RATE_GPS: 175,
+        RAMP_IN_BURST_MULTIPLIER: 1.35,
+        RAMP_IN_DURATION_SEC: 0.14,
+        TRICKLE_DURATION_SEC: 0.08,
+        RAPID_RESTART_WINDOW_SEC: 0.65,
+        TIP_SURGE_STEP: 0.38,
+        TIP_SURGE_MAX: 1.50,
+        TIP_SURGE_DECAY_SEC: 0.28,
+        TIP_RECOVERY_REST_SEC: 0.95,
+        BAG_CAPACITY_G: 1200,
+        TEAR_DRAG_PX: 26,
+        AUTO_COMMIT_DELAY_SEC: 1.35,
+        RESULT_HOLD_SEC: 1.35,
+        GUIDE_ZONE_WIDTH_G: 220,
+        GUIDE_MAX_OFFSET_RATIO: 0.34,
+        PERFECT_HIT_THRESHOLD_GRAMS: 1,
+        MAX_DT_SEC: 0.05,
+        NEXT_ORDER_MIN_WEIGHT: 300,
+        NEXT_ORDER_MAX_WEIGHT: 900,
+        NEXT_ORDER_MIN_TOL: 0.03,
+        NEXT_ORDER_MAX_TOL: 0.08,
+        SHAKY_HANDS_AMP: 0.20,
+        STEADY_HANDS_AMP: 0.05,
+        SHAKY_BURST_INTERVAL_SEC: 0.09,
+        CHEAP_SCALE_ROUND_G: 10,
+        CHEAP_SCALE_LAG_MS: 200,
+        BAG_TEAR_PAUSE_SEC: 3,
+        RUSH_ORDER_DURATION_SEC: 10,
+        RUSH_WARN_SEC: 5,
+        RUSH_CRITICAL_SEC: 2.5
+      };
+
+      const DEFAULT_ACTIVE_MODIFIERS = ['rush_order'];
+
+      // =====================================================================
+      // 2. ISOLATED PRNG STREAMS (Gameplay vs Cosmetic)
+      // =====================================================================
+      function makeMulberry32(seed) {
+        let a = seed >>> 0;
+        return function () {
+          a = (a + 0x6D2B79F5) >>> 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      let gameplayRandFn = Math.random;
+      let cosmeticRandFn = makeMulberry32(0x42524544);
+
+      function gameplayRand() { return gameplayRandFn(); }
+      function cosmeticRand() { return cosmeticRandFn(); }
+
+      // Optional deterministic test hook for verifying identical gameplay under load
+      window.__breadDealerSetSeed = function (seed) {
+        gameplayRandFn = typeof seed === 'number' ? makeMulberry32(seed) : Math.random;
+      };
+
+      // =====================================================================
+      // 3. DATA-DRIVEN MODIFIER CATALOG
+      // =====================================================================
+      const MODIFIER_CATALOG = [
+        {
+          id: 'shaky_hands',
+          displayName: 'Shaky Hands',
+          type: 'input',
+          description: 'Flow rate fluctuates ±20% in bursts while pouring.',
+          effect: (ctx) => { ctx.inputNoiseAmp = TUNING.SHAKY_HANDS_AMP; }
+        },
+        {
+          id: 'cheap_scale',
+          displayName: 'Cheap Scale',
+          type: 'information',
+          description: 'Dial indicator rounds to 10g and lags ~200ms behind reality.',
+          effect: (ctx) => {
+            ctx.displayRoundStep = TUNING.CHEAP_SCALE_ROUND_G;
+            ctx.displayLagMs = TUNING.CHEAP_SCALE_LAG_MS;
+          }
+        },
+        {
+          id: 'steady_hands',
+          displayName: 'Steady Hands',
+          type: 'aid',
+          description: 'Dampens Shaky Hands fluctuation to ±5% (does not cancel rapid-tip surge).',
+          effect: (ctx) => {
+            if (ctx.activeIds.includes('shaky_hands')) {
+              ctx.inputNoiseAmp = TUNING.STEADY_HANDS_AMP;
+            }
+          }
+        },
+        {
+          id: 'rush_order',
+          displayName: 'Rush Order',
+          type: 'pressure',
+          description: '10s countdown; expiry forces settlement with late: true.',
+          effect: (ctx) => { ctx.rushDurationSec = TUNING.RUSH_ORDER_DURATION_SEC; }
+        }
+      ];
+
+      // =====================================================================
+      // 4. DEFAULT ORDER & PRESETS
+      // =====================================================================
+      const DEFAULT_ORDER = {
+        customerId: 'marlene',
+        targetWeight: 500,
+        tolerancePercentage: 0.05,
+        fixedSalePrice: 120,
+        ingredientPerGram: 0.2
+      };
+
+      const ORDER_PRESETS = [
+        {
+          id: 'easy',
+          label: '300g ±8%',
+          order: { customerId: 'marlene', targetWeight: 300, tolerancePercentage: 0.08, fixedSalePrice: 120, ingredientPerGram: 0.2 }
+        },
+        {
+          id: 'standard',
+          label: '500g ±5%',
+          order: { ...DEFAULT_ORDER }
+        },
+        {
+          id: 'tight',
+          label: '850g ±3%',
+          order: { customerId: 'marlene', targetWeight: 850, tolerancePercentage: 0.03, fixedSalePrice: 120, ingredientPerGram: 0.2 }
+        }
+      ];
+
+      // =====================================================================
+      // 5. STATE & FIXED-CAPACITY PARTICLE POOLS
+      // =====================================================================
+      const streamPool = new Array(MAX_STREAM_PARTICLES);
+      for (let i = 0; i < MAX_STREAM_PARTICLES; i++) {
+        streamPool[i] = { active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, isPuff: false };
+      }
+
+      const perfectPool = new Array(MAX_PERFECT_PARTICLES);
+      for (let i = 0; i < MAX_PERFECT_PARTICLES; i++) {
+        perfectPool[i] = { active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, color: '#f2b352' };
+      }
+
+      const frameIntervals = new Float64Array(FRAME_RING_SIZE);
+      const sortedIntervalsScratch = new Float64Array(FRAME_RING_SIZE);
+
+      const state = {
+        activePresetId: 'standard',
+        order: { ...DEFAULT_ORDER },
+        unitCost: DEBUG_UNIT_COST,
+        steadyPourRateGps: TUNING.BASELINE_POUR_RATE_GPS,
+        rampInDurationSec: TUNING.RAMP_IN_DURATION_SEC,
+        rapidRestartWindowSec: TUNING.RAPID_RESTART_WINDOW_SEC,
+        tipSurgeStep: TUNING.TIP_SURGE_STEP,
+        tipSurgeMax: TUNING.TIP_SURGE_MAX,
+        tipRecoveryRestSec: TUNING.TIP_RECOVERY_REST_SEC,
+        bagCapacityG: TUNING.BAG_CAPACITY_G,
+        autoCommitDelaySec: TUNING.AUTO_COMMIT_DELAY_SEC,
+        guideWidthG: TUNING.GUIDE_ZONE_WIDTH_G,
+        guideMaxOffsetRatio: TUNING.GUIDE_MAX_OFFSET_RATIO,
+        activeModifierIds: DEFAULT_ACTIVE_MODIFIERS.slice(),
+        cachedModCtx: {
+          activeIds: [],
+          inputNoiseAmp: 0,
+          displayRoundStep: 0,
+          displayLagMs: 0,
+          rushDurationSec: null
+        },
+        // Authoritative simulation & transaction state
+        txState: 'pouring_wait', // 'pouring_wait' | 'pour_released_pending' | 'bag_replacement' | 'settled_hold'
+        currentWeight: 0,
+        weightHistory: [],
+        isPouring: false,
+        hasPouredThisOrder: false,
+        requireFreshInput: false,
+        pourHeldSeconds: 0,
+        burstTimerSec: 0,
+        currentBurstFactor: 0,
+        activePointerId: null,
+        roundComplete: false,
+        autoCommitRemainingSec: null,
+        resultHoldRemainingSec: null,
+        rushRemainingSec: null,
+        rushPauseRemainingSec: 0,
+        lastUrgencySecond: null,
+        forcedByTimeout: false,
+        lastSettlement: null,
+        // Visual Guide Zone (bounded non-authoritative green neighborhood per order)
+        guideMinG: 390,
+        guideMaxG: 610,
+        // Finite Flour Bag & Rapid-Tip State (persists across orders until empty)
+        bagState: 'ready', // 'sealed' | 'opening' | 'ready' | 'empty'
+        bagRemainingG: TUNING.BAG_CAPACITY_G,
+        rapidTipCount: 0,
+        bagRestSec: TUNING.TIP_RECOVERY_REST_SEC + 1,
+        hasPouredCurrentBag: false,
+        tearProgress: 0,
+        tearPointerId: null,
+        tearStartClientX: 0,
+        tearStartClientY: 0,
+        tearThresholdCssPx: 44,
+        capturedEl: null,
+        lastTearSoundStep: 0,
+        emptyCollapseTimerSec: 0,
+        // Tactile cosmetic timers (never affect true mass)
+        trickleTimerSec: 0,
+        lastFlowRatio: 1,
+        panBounceY: 0,
+        panBounceVel: 0,
+        perfectPulseSec: 0,
+        soundEnabled: true,
+        cosmeticBudget: 'normal', // 'normal' | 'low'
+        canvasDpr: 1,
+        lastFrameTimeMs: performance.now(),
+        rafId: null,
+        // Dirty-check DOM caches
+        lastRushVisible: null,
+        lastRushTier: '',
+        lastRushLabel: '',
+        lastRushText: '',
+        lastCueSig: '',
+        lastPadSig: '',
+        lastHintHidden: null,
+        lastHintText: '',
+        // Developer instrumentation counters
+        frameRingIdx: 0,
+        frameRingCount: 0,
+        latestIntervalMs: 0,
+        activeStreamCount: 0,
+        activePerfectCount: 0,
+        lastPerfDomUpdateMs: 0,
+        newOrderNoticeTimer: null,
+        lifecycle: {
+          activeRafLoops: 0,
+          cacheRebuilds: 0,
+          resetCount: 0,
+          nextOrderCount: 0
+        }
+      };
+
+      // =====================================================================
+      // 6. DOM REFS
+      // =====================================================================
+      const pourStage = document.getElementById('pourStage');
+      const pourPad = document.getElementById('pourPad');
+      const padPrimaryText = document.getElementById('padPrimaryText');
+      const padSubText = document.getElementById('padSubText');
+      const canvas = document.getElementById('pourCanvas');
+      const ctx = canvas.getContext('2d');
+      const pourHint = document.getElementById('pourHint');
+
+      const rushTimerBox = document.getElementById('rushTimerBox');
+      const rushLabelText = document.getElementById('rushLabelText');
+      const rushTimeText = document.getElementById('rushTimeText');
+      const orderSlip = document.getElementById('orderSlip');
+      const slipCustomer = document.getElementById('slipCustomer');
+      const slipRequest = document.getElementById('slipRequest');
+      const slipTolerance = document.getElementById('slipTolerance');
+
+      const outcomeStamp = document.getElementById('outcomeStamp');
+      const verdictTitle = document.getElementById('verdictTitle');
+      const verdictLate = document.getElementById('verdictLate');
+      const stampWeight = document.getElementById('stampWeight');
+
+      const txCue = document.getElementById('txCue');
+      const txCueLabel = document.getElementById('txCueLabel');
+      const txCueTime = document.getElementById('txCueTime');
+      const txCueFill = document.getElementById('txCueFill');
+      const resetBtn = document.getElementById('resetBtn');
+      const soundToggleBtn = document.getElementById('soundToggleBtn');
+
+      const devDrawer = document.getElementById('devDrawer');
+      const settlementBox = document.getElementById('settlementBox');
+      const resultsTableBody = document.getElementById('resultsTableBody');
+      const returnedJson = document.getElementById('returnedJson');
+
+      const dbgTxState = document.getElementById('dbgTxState');
+      const dbgWeights = document.getElementById('dbgWeights');
+      const dbgActualBand = document.getElementById('dbgActualBand');
+      const dbgGuideBand = document.getElementById('dbgGuideBand');
+      const dbgBagInfo = document.getElementById('dbgBagInfo');
+      const dbgTipInfo = document.getElementById('dbgTipInfo');
+
+      const perfFrameStats = document.getElementById('perfFrameStats');
+      const perfParticleStats = document.getElementById('perfParticleStats');
+      const perfCanvasSize = document.getElementById('perfCanvasSize');
+      const perfLifecycle = document.getElementById('perfLifecycle');
+      const budgetNormalBtn = document.getElementById('budgetNormalBtn');
+      const budgetLowBtn = document.getElementById('budgetLowBtn');
+
+      const modifierToggles = document.getElementById('modifierToggles');
+      const presetButtons = document.getElementById('presetButtons');
+      const inputCustomerId = document.getElementById('inputCustomerId');
+      const inputTargetWeight = document.getElementById('inputTargetWeight');
+      const inputTolerancePct = document.getElementById('inputTolerancePct');
+      const inputSalePrice = document.getElementById('inputSalePrice');
+      const inputIngredientPerGram = document.getElementById('inputIngredientPerGram');
+      const inputUnitCost = document.getElementById('inputUnitCost');
+      const inputPourRate = document.getElementById('inputPourRate');
+      const inputRampDur = document.getElementById('inputRampDur');
+      const inputRapidWin = document.getElementById('inputRapidWin');
+      const inputSurgeStep = document.getElementById('inputSurgeStep');
+      const inputSurgeMax = document.getElementById('inputSurgeMax');
+      const inputTipRecover = document.getElementById('inputTipRecover');
+      const inputBagCap = document.getElementById('inputBagCap');
+      const inputAutoCommit = document.getElementById('inputAutoCommit');
+      const inputGuideWidth = document.getElementById('inputGuideWidth');
+      const inputGuideOffset = document.getElementById('inputGuideOffset');
+      const applyDebugBtn = document.getElementById('applyDebugBtn');
+      const orderJson = document.getElementById('orderJson');
+
+      // =====================================================================
+      // 7. WEB AUDIO SYNTHESIZER (Zero external assets, mute-safe, clean close)
+      // =====================================================================
+      const sound = (function () {
+        let audioCtx = null;
+        let pourGain = null;
+        let pourFilter = null;
+
+        function ensureContext() {
+          if (!state.soundEnabled) return null;
+          try {
+            const Ctor = window.AudioContext || window.webkitAudioContext;
+            if (!Ctor) return null;
+            if (!audioCtx) {
+              audioCtx = new Ctor();
+              const bufSize = audioCtx.sampleRate;
+              const noiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+              const data = noiseBuf.getChannelData(0);
+              for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+              const src = audioCtx.createBufferSource();
+              src.buffer = noiseBuf;
+              src.loop = true;
+
+              pourFilter = audioCtx.createBiquadFilter();
+              pourFilter.type = 'bandpass';
+              pourFilter.frequency.value = 660;
+              pourFilter.Q.value = 1.1;
+
+              pourGain = audioCtx.createGain();
+              pourGain.gain.value = 0;
+
+              src.connect(pourFilter);
+              pourFilter.connect(pourGain);
+              pourGain.connect(audioCtx.destination);
+              src.start();
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+            return audioCtx;
+          } catch (_) {
+            return null;
+          }
+        }
+
+        function setPourLevel(active, flowRatio) {
+          if (!audioCtx || !pourGain || !pourFilter) return;
+          try {
+            const t = audioCtx.currentTime;
+            if (!state.soundEnabled || !active) {
+              pourGain.gain.setTargetAtTime(0, t, 0.018);
+              return;
+            }
+            const clamped = Math.max(0.25, Math.min(2.6, flowRatio || 1));
+            pourFilter.frequency.setTargetAtTime(440 + clamped * 170, t, 0.025);
+            pourGain.gain.setTargetAtTime(0.022 * Math.min(2.2, clamped), t, 0.018);
+          } catch (_) {}
+        }
+
+        function playTone(freqStart, freqEnd, durationSec, type, gainPeak, delaySec) {
+          const ac = ensureContext();
+          if (!ac) return;
+          try {
+            const t0 = ac.currentTime + (delaySec || 0);
+            const osc = ac.createOscillator();
+            const g = ac.createGain();
+            osc.type = type || 'sine';
+            osc.frequency.setValueAtTime(freqStart, t0);
+            if (freqEnd && freqEnd !== freqStart) {
+              osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), t0 + durationSec);
+            }
+            g.gain.setValueAtTime(0.0001, t0);
+            g.gain.linearRampToValueAtTime(gainPeak, t0 + 0.006);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + durationSec);
+            osc.connect(g);
+            g.connect(ac.destination);
+            osc.start(t0);
+            osc.stop(t0 + durationSec + 0.02);
+          } catch (_) {}
+        }
+
+        function close() {
+          if (!audioCtx) return;
+          try {
+            setPourLevel(false, 0);
+            if (typeof audioCtx.close === 'function') audioCtx.close().catch(() => {});
+          } catch (_) {}
+          audioCtx = null;
+          pourGain = null;
+          pourFilter = null;
+        }
+
+        return {
+          unlock: ensureContext,
+          setPourLevel,
+          close,
+          playPourOnset(tipLevel) {
+            const lvl = Math.min(4, Math.max(0, tipLevel || 0));
+            const startHz = 260 - lvl * 28;
+            const endHz = 140 - lvl * 16;
+            const gain = 0.025 + lvl * 0.011;
+            playTone(startHz, endHz, 0.026 + lvl * 0.004, 'triangle', gain, 0);
+          },
+          playSettle() { playTone(125, 64, 0.045, 'triangle', 0.034, 0); },
+          playBagEmpty() {
+            playTone(105, 52, 0.075, 'triangle', 0.036, 0);
+            playTone(210, 120, 0.035, 'sine', 0.016, 0.02);
+          },
+          playTearStep() { playTone(440, 310, 0.018, 'sawtooth', 0.015, 0); },
+          playTearSnap() {
+            playTone(390, 185, 0.045, 'triangle', 0.038, 0);
+            playTone(740, 420, 0.03, 'sine', 0.024, 0.01);
+          },
+          playDeadlineTick(isCritical) {
+            playTone(isCritical ? 860 : 620, isCritical ? 760 : 580, 0.024, 'triangle', isCritical ? 0.03 : 0.02, 0);
+          },
+          playSubmit() { playTone(210, 105, 0.065, 'triangle', 0.042, 0); },
+          playPerfectHit() {
+            playTone(523.25, 523.25, 0.09, 'sine', 0.034, 0);
+            playTone(659.25, 659.25, 0.13, 'sine', 0.032, 0.06);
+          }
+        };
+      })();
+
+      function triggerHapticPulse(ms) {
+        try {
+          if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+            navigator.vibrate(ms);
+          }
+        } catch (_) {}
+      }
+
+      // =====================================================================
+      // 8. MODIFIERS, VISUAL GUIDE PLACEMENT & SETTLEMENT CONTRACT
+      // =====================================================================
+      function recomputeModifierEffects() {
+        const modCtx = state.cachedModCtx;
+        modCtx.activeIds.length = 0;
+        for (let i = 0; i < state.activeModifierIds.length; i++) {
+          modCtx.activeIds.push(state.activeModifierIds[i]);
+        }
+        modCtx.inputNoiseAmp = 0;
+        modCtx.displayRoundStep = 0;
+        modCtx.displayLagMs = 0;
+        modCtx.rushDurationSec = null;
+
+        for (let i = 0; i < MODIFIER_CATALOG.length; i++) {
+          const mod = MODIFIER_CATALOG[i];
+          if (modCtx.activeIds.indexOf(mod.id) !== -1) {
+            mod.effect(modCtx);
+          }
+        }
+        return modCtx;
+      }
+
+      // Bounded, stable-per-order non-authoritative green neighborhood.
+      // Contains the target weight inside the green span without reliably centering it.
+      function computeVisualGuideBand(order) {
+        const tol = computeTolerance(order);
+        const minSpanForTarget = Math.max(120, tol * 2 + 50);
+        const width = Math.min(TUNING.SCALE_MAX_G - 40, Math.max(state.guideWidthG, minSpanForTarget));
+        const half = width * 0.5;
+        const safetyMargin = Math.max(24, tol + 8);
+        const maxShift = Math.max(0, (half - safetyMargin) * (state.guideMaxOffsetRatio / 0.34));
+        const clampedMaxShift = Math.min(half - safetyMargin, Math.max(0, maxShift));
+        // Bias slightly away from dead-center so midpoint never acts as a target reticle
+        const rawDir = gameplayRand() * 2 - 1;
+        const shift = rawDir * clampedMaxShift;
+        let gMin = order.targetWeight - half + shift;
+        let gMax = order.targetWeight + half + shift;
+        if (gMin < TUNING.SCALE_MIN_G) {
+          gMax += TUNING.SCALE_MIN_G - gMin;
+          gMin = TUNING.SCALE_MIN_G;
+        }
+        if (gMax > TUNING.SCALE_MAX_G) {
+          gMin -= gMax - TUNING.SCALE_MAX_G;
+          gMax = TUNING.SCALE_MAX_G;
+        }
+        return {
+          minG: Math.round(Math.max(TUNING.SCALE_MIN_G, gMin)),
+          maxG: Math.round(Math.min(TUNING.SCALE_MAX_G, gMax))
+        };
+      }
+
+      function getDisplayedWeight(nowMs, modCtx) {
+        let w = state.currentWeight;
+        if (modCtx.displayLagMs > 0) {
+          const targetTime = nowMs - modCtx.displayLagMs;
+          w = 0;
+          for (let i = state.weightHistory.length - 1; i >= 0; i--) {
+            if (state.weightHistory[i].timeMs <= targetTime) {
+              w = state.weightHistory[i].weight;
+              break;
+            }
+          }
+        }
+        if (modCtx.displayRoundStep > 0) {
+          w = Math.round(w / modCtx.displayRoundStep) * modCtx.displayRoundStep;
+        }
+        return w;
+      }
+
+      function computeTolerance(order) {
+        return order.targetWeight * order.tolerancePercentage;
+      }
+
+      function calculateAccuracy(delta, targetWeight) {
+        if (targetWeight <= 0) return 0;
+        return 1 - Math.min(1, Math.abs(delta) / targetWeight);
+      }
+
+      function buildSettlementPreview(rawWeight, order, unitCost, isLate) {
+        const finalWeight = Number(rawWeight.toFixed(2));
+        const tolerance = Number(computeTolerance(order).toFixed(4));
+        const delta = Number((finalWeight - order.targetWeight).toFixed(2));
+        const overfilled = finalWeight > order.targetWeight + tolerance;
+        const underfilled = finalWeight < order.targetWeight - tolerance;
+        const inBand = Math.abs(delta) <= tolerance;
+        const accuracy = Number(calculateAccuracy(delta, order.targetWeight).toFixed(4));
+
+        const ingredientsCharged = Math.ceil(order.ingredientPerGram * finalWeight);
+        const revenue = order.fixedSalePrice;
+        const netProfit = Number((revenue - (ingredientsCharged * unitCost)).toFixed(2));
+
+        return {
+          customerId: order.customerId,
+          targetWeight: order.targetWeight,
+          tolerancePercentage: order.tolerancePercentage,
+          tolerance,
+          fixedSalePrice: order.fixedSalePrice,
+          ingredientPerGram: order.ingredientPerGram,
+          finalWeight,
+          delta,
+          overfilled,
+          underfilled,
+          inBand,
+          accuracy,
+          ingredientsCharged,
+          revenue,
+          unitCost,
+          netProfit,
+          late: Boolean(isLate)
+        };
+      }
+
+      // =====================================================================
+      // 9. COMPOSITIONAL FLOW MODEL, FINITE BAG & TRANSACTION STATE MACHINE
+      // =====================================================================
+      // 1. Baseline flow & ramp-in
+      function getBaseCurvePourRate(pourElapsedSec) {
+        const rampDur = Math.max(0.02, state.rampInDurationSec);
+        const progress = Math.min(1, pourElapsedSec / rampDur);
+        const multiplier =
+          1 + (TUNING.RAMP_IN_BURST_MULTIPLIER - 1) * Math.pow(1 - progress, 2);
+        return state.steadyPourRateGps * multiplier;
+      }
+
+      // 2. Rapid-tip initial surge (heavier front surge on repeated tips; decays quickly)
+      function getTipSurgeMultiplier(pourElapsedSec, tipCount) {
+        if (tipCount <= 0 || state.tipSurgeStep <= 0 || state.tipSurgeMax <= 0) return 1;
+        const extra = Math.min(state.tipSurgeMax, tipCount * state.tipSurgeStep);
+        const p = Math.min(1, pourElapsedSec / TUNING.TIP_SURGE_DECAY_SEC);
+        return 1 + extra * Math.pow(1 - p, 2);
+      }
+
+      // 3. Shaky Hands + Steady Hands composition (Steady Hands never cancels tip surge)
+      function getEffectivePourRate(pourElapsedSec, modCtx) {
+        const base = getBaseCurvePourRate(pourElapsedSec);
+        const surge = getTipSurgeMultiplier(pourElapsedSec, state.rapidTipCount);
+        const noise = modCtx.inputNoiseAmp > 0 ? (1 + state.currentBurstFactor) : 1;
+        return base * surge * noise;
+      }
+
+      function syncTransactionCue() {
+        let label = '';
+        let timeStr = '';
+        let fillPct = 0;
+        let cls = 'tx-cue';
+        let padCls = 'pour-pad';
+        let padTitle = 'HOLD TO POUR';
+        let padSub = 'Keep dial clear • release stops';
+
+        if (state.bagState === 'sealed' || state.bagState === 'opening' || state.bagState === 'empty') {
+          cls += ' bag-alert';
+          padCls += ' is-bag-alert';
+          label = state.bagState === 'opening' ? 'Keep dragging seam' : 'Bag empty — tear open next';
+          fillPct = Math.round(state.tearProgress * 100);
+          timeStr = fillPct > 0 ? fillPct + '%' : 'TEAR';
+          padTitle = state.bagState === 'opening' ? 'TEARING SEAM...' : 'DRAG TO TEAR OPEN';
+          padSub = 'Swipe across pad or sack corner';
+        } else if (state.roundComplete) {
+          padCls += ' is-settled';
+          label = 'Next order incoming...';
+          const hold = state.resultHoldRemainingSec !== null ? Math.max(0, state.resultHoldRemainingSec) : 0;
+          fillPct = Math.round(((TUNING.RESULT_HOLD_SEC - hold) / TUNING.RESULT_HOLD_SEC) * 100);
+          timeStr = hold.toFixed(1) + 's';
+          padTitle = 'ORDER WEIGHED';
+          padSub = 'Advancing automatically';
+        } else if (state.isPouring) {
+          padCls += ' is-pouring';
+          label = state.rapidTipCount > 0 ? 'Pouring (heavy tip x' + (state.rapidTipCount + 1) + ')' : 'Pouring...';
+          fillPct = 0;
+          padTitle = 'POURING FLOUR';
+          padSub = 'Release to stop';
+        } else if (state.txState === 'pour_released_pending' && state.autoCommitRemainingSec !== null) {
+          cls += ' committing';
+          label = 'Committing soon (hold to add)';
+          const rem = Math.max(0, state.autoCommitRemainingSec);
+          fillPct = Math.round(((state.autoCommitDelaySec - rem) / Math.max(0.05, state.autoCommitDelaySec)) * 100);
+          timeStr = rem.toFixed(1) + 's';
+          padTitle = 'HOLD TO TOP UP';
+          padSub = 'Auto-weighing on release';
+        } else {
+          label = 'Hold pad or bench to pour';
+          fillPct = 0;
+          padTitle = 'HOLD TO POUR';
+          padSub = 'Keep dial clear • release stops';
+        }
+
+        const sig = cls + '|' + label + '|' + timeStr + '|' + fillPct;
+        if (sig !== state.lastCueSig) {
+          state.lastCueSig = sig;
+          txCue.className = cls;
+          txCueLabel.textContent = label;
+          txCueTime.textContent = timeStr;
+          txCueFill.style.width = Math.max(0, Math.min(100, fillPct)) + '%';
+        }
+
+        const padSig = padCls + '|' + padTitle + '|' + padSub;
+        if (padSig !== state.lastPadSig) {
+          state.lastPadSig = padSig;
+          pourPad.className = padCls;
+          padPrimaryText.textContent = padTitle;
+          padSubText.textContent = padSub;
+        }
+
+        const hintHidden =
+          state.roundComplete ||
+          state.isPouring ||
+          (state.hasPouredThisOrder && state.bagState === 'ready');
+        let hintText = 'Hold pad or bench';
+        if (state.bagState === 'sealed' || state.bagState === 'opening' || state.bagState === 'empty') {
+          hintText = 'Drag sack or pad to tear';
+        }
+        if (hintHidden !== state.lastHintHidden || hintText !== state.lastHintText) {
+          pourHint.classList.toggle('hidden', hintHidden);
+          pourHint.textContent = hintText;
+          state.lastHintHidden = hintHidden;
+          state.lastHintText = hintText;
+        }
+      }
+
+      function clearParticlePools() {
+        for (let i = 0; i < MAX_STREAM_PARTICLES; i++) streamPool[i].active = false;
+        for (let i = 0; i < MAX_PERFECT_PARTICLES; i++) perfectPool[i].active = false;
+        state.activeStreamCount = 0;
+        state.activePerfectCount = 0;
+      }
+
+      function spawnStreamParticle(x, y, vx, vy, isPuff, life) {
+        const cap = state.cosmeticBudget === 'low' ? 18 : MAX_STREAM_PARTICLES;
+        for (let i = 0; i < cap; i++) {
+          const p = streamPool[i];
+          if (!p.active) {
+            p.active = true;
+            p.x = x;
+            p.y = y;
+            p.vx = vx;
+            p.vy = vy;
+            p.isPuff = isPuff;
+            p.life = life;
+            return;
+          }
+        }
+      }
+
+      function spawnPerfectBurst() {
+        const count = state.cosmeticBudget === 'low' ? 10 : MAX_PERFECT_PARTICLES;
+        for (let i = 0; i < count; i++) {
+          const p = perfectPool[i];
+          const angle = (Math.PI * 2 * i) / count + (cosmeticRand() - 0.5) * 0.25;
+          const speed = 44 + cosmeticRand() * 64;
+          p.active = true;
+          p.x = 200;
+          p.y = 104;
+          p.vx = Math.cos(angle) * speed;
+          p.vy = Math.sin(angle) * speed - 22;
+          p.life = 0.45 + cosmeticRand() * 0.35;
+          p.color = i % 2 === 0 ? '#f2b352' : '#d97c84';
+        }
+      }
+
+      function spawnTearPuff() {
+        const count = state.cosmeticBudget === 'low' ? 5 : 10;
+        for (let i = 0; i < count; i++) {
+          spawnStreamParticle(
+            144 + (cosmeticRand() - 0.5) * 14,
+            34 + (cosmeticRand() - 0.5) * 12,
+            (cosmeticRand() - 0.3) * 48,
+            -12 + (cosmeticRand() - 0.5) * 28,
+            true,
+            0.25 + cosmeticRand() * 0.15
+          );
+        }
+      }
+
+      function handleBagDepleted() {
+        state.bagRemainingG = 0;
+        state.isPouring = false;
+        state.pourHeldSeconds = 0;
+        state.burstTimerSec = 0;
+        state.currentBurstFactor = 0;
+        state.activePointerId = null;
+        state.trickleTimerSec = 0;
+        state.rapidTipCount = 0;
+        state.bagRestSec = state.tipRecoveryRestSec + 1;
+        state.hasPouredCurrentBag = false;
+        state.bagState = 'sealed';
+        state.emptyCollapseTimerSec = 0.35;
+        state.tearProgress = 0;
+        state.tearPointerId = null;
+        state.autoCommitRemainingSec = null;
+        state.rushPauseRemainingSec = 0;
+        if (!state.roundComplete) state.txState = 'bag_replacement';
+        state.requireFreshInput = true;
+        sound.setPourLevel(false, 0);
+        sound.playBagEmpty();
+        syncTransactionCue();
+      }
+
+      function startPour(pointerId) {
+        if (state.roundComplete || state.isPouring || state.requireFreshInput) return;
+        if (state.bagState !== 'ready' || state.bagRemainingG <= 0) return;
+
+        sound.unlock();
+        if (state.hasPouredCurrentBag && state.bagRestSec <= state.rapidRestartWindowSec) {
+          const maxTips = Math.ceil(state.tipSurgeMax / Math.max(0.01, state.tipSurgeStep));
+          state.rapidTipCount = Math.min(maxTips, state.rapidTipCount + 1);
+        } else if (state.bagRestSec >= state.tipRecoveryRestSec) {
+          state.rapidTipCount = 0;
+        }
+
+        sound.playPourOnset(state.rapidTipCount);
+        state.isPouring = true;
+        state.hasPouredThisOrder = true;
+        state.hasPouredCurrentBag = true;
+        state.txState = 'pouring_wait';
+        state.autoCommitRemainingSec = null;
+        state.pourHeldSeconds = 0;
+        state.burstTimerSec = 0;
+        state.trickleTimerSec = 0;
+        const modCtx = state.cachedModCtx;
+        state.currentBurstFactor =
+          modCtx.inputNoiseAmp > 0 ? (gameplayRand() * 2 - 1) * modCtx.inputNoiseAmp : 0;
+        state.activePointerId = pointerId !== undefined ? pointerId : null;
+        syncTransactionCue();
+      }
+
+      function stopPour() {
+        if (!state.isPouring) return;
+        state.isPouring = false;
+        state.pourHeldSeconds = 0;
+        state.burstTimerSec = 0;
+        state.currentBurstFactor = 0;
+        state.activePointerId = null;
+        state.bagRestSec = 0;
+        state.trickleTimerSec = TUNING.TRICKLE_DURATION_SEC;
+        state.panBounceVel = 4.6; // damped scale-pan settle impulse (adds 0 g)
+        sound.setPourLevel(false, 0);
+        sound.playSettle();
+
+        if (!state.roundComplete && state.bagState === 'ready' && state.hasPouredThisOrder) {
+          state.txState = 'pour_released_pending';
+          state.autoCommitRemainingSec = state.autoCommitDelaySec;
+        }
+        syncTransactionCue();
+      }
+
+      function settleCurrentOrder(forcedLate) {
+        if (state.roundComplete) return null;
+        if (state.isPouring) {
+          state.isPouring = false;
+          state.pourHeldSeconds = 0;
+          state.burstTimerSec = 0;
+          state.currentBurstFactor = 0;
+          state.activePointerId = null;
+          state.bagRestSec = 0;
+          sound.setPourLevel(false, 0);
+        }
+        state.tearPointerId = null;
+        if (state.bagState === 'opening') {
+          state.bagState = 'sealed';
+          state.tearProgress = 0;
+        }
+        state.trickleTimerSec = 0;
+        state.autoCommitRemainingSec = null;
+        state.roundComplete = true;
+        state.txState = 'settled_hold';
+        state.resultHoldRemainingSec = TUNING.RESULT_HOLD_SEC;
+        state.rushPauseRemainingSec = 0;
+        state.forcedByTimeout = Boolean(forcedLate);
+        state.requireFreshInput = true;
+
+        const settlementPreview = buildSettlementPreview(
+          state.currentWeight,
+          state.order,
+          state.unitCost,
+          Boolean(forcedLate)
+        );
+        state.lastSettlement = settlementPreview;
+
+        const isPerfectHit =
+          Math.abs(settlementPreview.delta) <= TUNING.PERFECT_HIT_THRESHOLD_GRAMS;
+        if (isPerfectHit) {
+          state.perfectPulseSec = 0.85;
+          spawnPerfectBurst();
+          sound.playPerfectHit();
+        } else {
+          sound.playSubmit();
+        }
+
+        window.__breadDealerLastSettlement = settlementPreview;
+
+        renderResults(settlementPreview);
+        updateRushDisplay();
+        syncTransactionCue();
+        return settlementPreview;
+      }
+
+      function prepareOrderState(resetBag) {
+        if (state.isPouring) stopPour();
+        const now = performance.now();
+        state.currentWeight = 0;
+        state.weightHistory.length = 0;
+        state.weightHistory.push({ timeMs: now, weight: 0 });
+        state.roundComplete = false;
+        state.forcedByTimeout = false;
+        state.lastSettlement = null;
+        state.hasPouredThisOrder = false;
+        state.autoCommitRemainingSec = null;
+        state.resultHoldRemainingSec = null;
+        state.activePointerId = null;
+        state.tearPointerId = null;
+        clearParticlePools();
+        state.trickleTimerSec = 0;
+        state.lastFlowRatio = 1;
+        state.panBounceY = 0;
+        state.panBounceVel = 0;
+        state.perfectPulseSec = 0;
+
+        if (resetBag) {
+          state.bagState = 'ready';
+          state.bagRemainingG = state.bagCapacityG;
+          state.rapidTipCount = 0;
+          state.bagRestSec = state.tipRecoveryRestSec + 1;
+          state.hasPouredCurrentBag = false;
+          state.tearProgress = 0;
+          state.emptyCollapseTimerSec = 0;
+        }
+
+        state.txState =
+          state.bagState === 'ready' ? 'pouring_wait' : 'bag_replacement';
+
+        const guide = computeVisualGuideBand(state.order);
+        state.guideMinG = guide.minG;
+        state.guideMaxG = guide.maxG;
+
+        const modCtx = recomputeModifierEffects();
+        state.rushRemainingSec = modCtx.rushDurationSec !== null ? modCtx.rushDurationSec : null;
+        state.rushPauseRemainingSec = 0;
+        state.lastUrgencySecond = null;
+
+        outcomeStamp.classList.add('hidden');
+        if (resetBag) settlementBox.classList.add('hidden');
+        state.lastCueSig = '';
+        state.lastHintHidden = null;
+        syncTransactionCue();
+        updateOrderSlip();
+        if (state.lifecycle.nextOrderCount > 0 || state.lifecycle.resetCount > 0) {
+          triggerNewOrderNotice();
+        }
+        updateRushDisplay();
+      }
+
+      function resetMinigame(skipCounter) {
+        if (!skipCounter) state.lifecycle.resetCount++;
+        state.requireFreshInput = false;
+        prepareOrderState(true);
+      }
+
+      function advanceToNextOrder() {
+        state.lifecycle.nextOrderCount++;
+        const minW = TUNING.NEXT_ORDER_MIN_WEIGHT;
+        const maxW = TUNING.NEXT_ORDER_MAX_WEIGHT;
+        const targetWeight = Math.floor(gameplayRand() * (maxW - minW + 1)) + minW;
+
+        const minT = TUNING.NEXT_ORDER_MIN_TOL;
+        const maxT = TUNING.NEXT_ORDER_MAX_TOL;
+        const tolerancePercentage = Number((minT + gameplayRand() * (maxT - minT)).toFixed(4));
+
+        state.activePresetId = 'random';
+        state.order = {
+          customerId: state.order.customerId || DEFAULT_ORDER.customerId,
+          targetWeight,
+          tolerancePercentage,
+          fixedSalePrice: state.order.fixedSalePrice,
+          ingredientPerGram: state.order.ingredientPerGram
+        };
+
+        syncDebugInputsFromState();
+        // Preserve finite bag contents across orders; require fresh pointer/key input
+        state.requireFreshInput = true;
+        prepareOrderState(false);
+      }
+
+      // =====================================================================
+      // 10. INPUT HANDLING (Pour Pad + Bench, Tear-Open Drag, Capture, Resize)
+      // =====================================================================
+      function syncCanvasResolution() {
+        const rawDpr = (typeof window !== 'undefined' && Number(window.devicePixelRatio)) || 1;
+        const targetDpr = Math.min(2, Math.max(1, Math.round(rawDpr)));
+        const targetW = SCENE_W * targetDpr;
+        const targetH = SCENE_H * targetDpr;
+        if (canvas.width !== targetW || canvas.height !== targetH || state.canvasDpr !== targetDpr) {
+          state.canvasDpr = targetDpr;
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+      }
+
+      function computeTearThresholdCssPx(sourceEl) {
+        if (sourceEl && typeof sourceEl.getBoundingClientRect === 'function') {
+          const rect = sourceEl.getBoundingClientRect();
+          if (rect && rect.width > 0) {
+            return Math.max(38, Math.min(68, Math.round(rect.width * 0.13)));
+          }
+        }
+        return Math.max(38, TUNING.TEAR_DRAG_PX);
+      }
+
+      function releaseActiveCapture(pointerId) {
+        const el = state.capturedEl;
+        state.capturedEl = null;
+        if (el && pointerId !== null && pointerId !== undefined && typeof el.releasePointerCapture === 'function') {
+          try {
+            if (typeof el.hasPointerCapture !== 'function' || el.hasPointerCapture(pointerId)) {
+              el.releasePointerCapture(pointerId);
+            }
+          } catch (_) {}
+        }
+      }
+
+      function cancelTearGesture() {
+        if (state.bagState === 'opening') {
+          const pid = state.tearPointerId;
+          state.bagState = 'sealed';
+          state.tearProgress = 0;
+          state.tearPointerId = null;
+          state.lastTearSoundStep = 0;
+          releaseActiveCapture(pid);
+          syncTransactionCue();
+        }
+      }
+
+      function completeTearOpen() {
+        const pid = state.tearPointerId;
+        state.bagState = 'ready';
+        state.bagRemainingG = state.bagCapacityG;
+        state.rapidTipCount = 0;
+        state.bagRestSec = state.tipRecoveryRestSec + 1;
+        state.hasPouredCurrentBag = false;
+        state.tearProgress = 0;
+        state.tearPointerId = null;
+        state.emptyCollapseTimerSec = 0;
+        releaseActiveCapture(pid);
+        // Require a fresh press after opening so tear-drag never spills straight into pouring
+        state.requireFreshInput = true;
+        if (!state.roundComplete) {
+          state.txState = 'pouring_wait';
+          // Do not auto-commit immediately upon finishing bag replacement; wait for player pour
+          state.autoCommitRemainingSec = null;
+          if (state.rushRemainingSec !== null) {
+            state.rushPauseRemainingSec = TUNING.BAG_TEAR_PAUSE_SEC;
+          }
+        }
+        spawnTearPuff();
+        sound.playTearSnap();
+        triggerHapticPulse(18);
+        updateRushDisplay();
+        syncTransactionCue();
+      }
+
+      function handleInputPointerDown(e, sourceEl) {
+        if (state.roundComplete) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (e.isPrimary === false) return;
+        // Single active pointer lock: secondary touches cannot steal or corrupt pour/tear
+        if (state.activePointerId !== null || state.tearPointerId !== null) return;
+
+        e.preventDefault();
+        sound.unlock();
+
+        if (sourceEl && typeof sourceEl.setPointerCapture === 'function') {
+          try {
+            sourceEl.setPointerCapture(e.pointerId);
+            state.capturedEl = sourceEl;
+          } catch (_) {}
+        }
+
+        if (state.bagState === 'sealed' || state.bagState === 'opening' || state.bagState === 'empty') {
+          state.bagState = 'opening';
+          state.tearPointerId = e.pointerId;
+          state.tearStartClientX = typeof e.clientX === 'number' ? e.clientX : (e.offsetX || 0);
+          state.tearStartClientY = typeof e.clientY === 'number' ? e.clientY : (e.offsetY || 0);
+          state.tearThresholdCssPx = computeTearThresholdCssPx(sourceEl);
+          state.tearProgress = 0.05;
+          state.lastTearSoundStep = 0;
+          syncTransactionCue();
+          return;
+        }
+
+        state.requireFreshInput = false;
+        startPour(e.pointerId);
+      }
+
+      function handleStagePointerDown(e) {
+        handleInputPointerDown(e, pourStage);
+      }
+
+      function handlePadPointerDown(e) {
+        handleInputPointerDown(e, pourPad);
+      }
+
+      function handleGlobalPointerMove(e) {
+        if (state.bagState !== 'opening' || state.tearPointerId === null) return;
+        if (e.pointerId !== state.tearPointerId) return;
+        const cx = typeof e.clientX === 'number' ? e.clientX : (e.offsetX || 0);
+        const cy = typeof e.clientY === 'number' ? e.clientY : (e.offsetY || 0);
+        const dist = Math.hypot(cx - state.tearStartClientX, cy - state.tearStartClientY);
+        const thresh = Math.max(24, state.tearThresholdCssPx || 44);
+        const prog = Math.min(1, dist / thresh);
+        state.tearProgress = Math.max(state.tearProgress, prog);
+
+        const step = Math.floor(state.tearProgress * 4);
+        if (step > state.lastTearSoundStep && state.tearProgress < 1) {
+          state.lastTearSoundStep = step;
+          sound.playTearStep();
+        }
+        if (state.tearProgress >= 1) {
+          completeTearOpen();
+        } else {
+          syncTransactionCue();
+        }
+      }
+
+      function handleGlobalPointerEnd(e) {
+        if (state.bagState === 'opening' && e.pointerId === state.tearPointerId) {
+          cancelTearGesture();
+          return;
+        }
+        state.requireFreshInput = false;
+        if (!state.isPouring) {
+          if (state.capturedEl) releaseActiveCapture(e.pointerId);
+          return;
+        }
+        if (state.activePointerId !== null && e.pointerId !== state.activePointerId) return;
+        releaseActiveCapture(e.pointerId);
+        stopPour();
+      }
+
+      function handleLostPointerCapture(e) {
+        state.capturedEl = null;
+        if (state.bagState === 'opening' && e.pointerId === state.tearPointerId) {
+          cancelTearGesture();
+          return;
+        }
+        if (state.isPouring && (state.activePointerId === null || e.pointerId === state.activePointerId)) {
+          stopPour();
+        }
+      }
+
+      function handleResizeOrOrientation() {
+        // Interrupt any active drag/hold cleanly without discarding flour, bag, order, or timer
+        if (state.isPouring) {
+          releaseActiveCapture(state.activePointerId);
+          stopPour();
+        }
+        if (state.bagState === 'opening') {
+          cancelTearGesture();
+        }
+        syncCanvasResolution();
+      }
+
+      function handleVisibilityChange() {
+        if (document.hidden) {
+          releaseActiveCapture(state.activePointerId !== null ? state.activePointerId : state.tearPointerId);
+          stopPour();
+          cancelTearGesture();
+        }
+      }
+
+      function handleBlur() {
+        releaseActiveCapture(state.activePointerId !== null ? state.activePointerId : state.tearPointerId);
+        stopPour();
+        cancelTearGesture();
+      }
+
+      function handleKeyDown(e) {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          if (e.repeat || state.roundComplete) return;
+          if (state.bagState === 'ready') {
+            state.requireFreshInput = false;
+            startPour('kbd');
+          }
+        }
+      }
+
+      function handleKeyUp(e) {
+        if (e.code === 'Space') {
+          state.requireFreshInput = false;
+          if (state.activePointerId === 'kbd') stopPour();
+        }
+      }
+
+      function preventContext(e) { e.preventDefault(); }
+      function stopSlipPropagation(e) { e.stopPropagation(); }
+
+      function cleanupResources() {
+        stopPour();
+        cancelTearGesture();
+        if (state.newOrderNoticeTimer) {
+          clearTimeout(state.newOrderNoticeTimer);
+          state.newOrderNoticeTimer = null;
+        }
+        if (state.rafId !== null && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(state.rafId);
+          state.rafId = null;
+          state.lifecycle.activeRafLoops = 0;
+        }
+        sound.close();
+        orderSlip.removeEventListener('pointerdown', stopSlipPropagation);
+        pourStage.removeEventListener('pointerdown', handleStagePointerDown);
+        pourStage.removeEventListener('lostpointercapture', handleLostPointerCapture);
+        pourStage.removeEventListener('contextmenu', preventContext);
+        pourPad.removeEventListener('pointerdown', handlePadPointerDown);
+        pourPad.removeEventListener('lostpointercapture', handleLostPointerCapture);
+        pourPad.removeEventListener('contextmenu', preventContext);
+        window.removeEventListener('pointermove', handleGlobalPointerMove);
+        window.removeEventListener('pointerup', handleGlobalPointerEnd);
+        window.removeEventListener('pointercancel', handleGlobalPointerEnd);
+        window.removeEventListener('resize', handleResizeOrOrientation);
+        window.removeEventListener('orientationchange', handleResizeOrOrientation);
+        window.removeEventListener('blur', handleBlur);
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+        window.removeEventListener('keydown', handleKeyDown);
+        window.removeEventListener('keyup', handleKeyUp);
+      }
+
+      orderSlip.addEventListener('pointerdown', stopSlipPropagation);
+      pourStage.addEventListener('pointerdown', handleStagePointerDown);
+      pourStage.addEventListener('lostpointercapture', handleLostPointerCapture);
+      pourStage.addEventListener('contextmenu', preventContext);
+      pourPad.addEventListener('pointerdown', handlePadPointerDown);
+      pourPad.addEventListener('lostpointercapture', handleLostPointerCapture);
+      pourPad.addEventListener('contextmenu', preventContext);
+      window.addEventListener('pointermove', handleGlobalPointerMove);
+      window.addEventListener('pointerup', handleGlobalPointerEnd);
+      window.addEventListener('pointercancel', handleGlobalPointerEnd);
+      window.addEventListener('resize', handleResizeOrOrientation);
+      window.addEventListener('orientationchange', handleResizeOrOrientation);
+      window.addEventListener('blur', handleBlur);
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+      window.addEventListener('keydown', handleKeyDown);
+      window.addEventListener('keyup', handleKeyUp);
+      window.addEventListener('pagehide', cleanupResources);
+
+      soundToggleBtn.addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        soundToggleBtn.textContent = state.soundEnabled ? 'Sound: ON' : 'Sound: OFF';
+        soundToggleBtn.classList.toggle('muted', !state.soundEnabled);
+        soundToggleBtn.setAttribute('aria-pressed', String(state.soundEnabled));
+        if (!state.soundEnabled) sound.setPourLevel(false, 0);
+        else sound.unlock();
+      });
+
+      resetBtn.addEventListener('click', () => resetMinigame(false));
+
+      budgetNormalBtn.addEventListener('click', () => {
+        state.cosmeticBudget = 'normal';
+        budgetNormalBtn.classList.add('active-preset');
+        budgetLowBtn.classList.remove('active-preset');
+      });
+
+      budgetLowBtn.addEventListener('click', () => {
+        state.cosmeticBudget = 'low';
+        budgetLowBtn.classList.add('active-preset');
+        budgetNormalBtn.classList.remove('active-preset');
+      });
+
+      // =====================================================================
+      // 11. ORDER SLIP, RUSH TIMER, RESULTS & INSTRUMENTATION UI
+      // =====================================================================
+      function formatCustomerName(id) {
+        const str = String(id || 'marlene').trim();
+        return str ? str.charAt(0).toUpperCase() + str.slice(1) : 'Marlene';
+      }
+
+      function triggerNewOrderNotice() {
+        if (state.newOrderNoticeTimer) {
+          clearTimeout(state.newOrderNoticeTimer);
+          state.newOrderNoticeTimer = null;
+        }
+        orderSlip.classList.add('is-new-order');
+        state.newOrderNoticeTimer = setTimeout(() => {
+          orderSlip.classList.remove('is-new-order');
+          state.newOrderNoticeTimer = null;
+        }, 180);
+      }
+
+      function updateOrderSlip() {
+        slipCustomer.textContent = formatCustomerName(state.order.customerId);
+        slipRequest.textContent = state.order.targetWeight + ' g';
+        slipTolerance.textContent = '±' + Math.round(state.order.tolerancePercentage * 100) + '%';
+      }
+
+      function updateRushDisplay() {
+        const visible = state.rushRemainingSec !== null;
+        if (visible !== state.lastRushVisible) {
+          rushTimerBox.classList.toggle('hidden', !visible);
+          state.lastRushVisible = visible;
+        }
+        if (!visible) return;
+        const isPaused = !state.forcedByTimeout && !state.roundComplete && state.rushPauseRemainingSec > 0;
+        const rem = Math.max(0, state.rushRemainingSec);
+        const tier =
+          state.forcedByTimeout || (!isPaused && rem <= TUNING.RUSH_CRITICAL_SEC)
+            ? 'rush-critical'
+            : isPaused
+              ? 'rush-paused'
+              : rem <= TUNING.RUSH_WARN_SEC
+                ? 'rush-near'
+                : '';
+        if (tier !== state.lastRushTier) {
+          rushTimerBox.className = tier ? 'rush-timer ' + tier : 'rush-timer';
+          state.lastRushTier = tier;
+        }
+        const labelTxt = isPaused
+          ? 'PAUSED ' + Math.max(0, state.rushPauseRemainingSec).toFixed(1) + 's'
+          : 'DEADLINE';
+        if (labelTxt !== state.lastRushLabel) {
+          rushLabelText.textContent = labelTxt;
+          state.lastRushLabel = labelTxt;
+        }
+        const txt = state.forcedByTimeout ? '0.0s (LATE)' : rem.toFixed(1) + 's';
+        if (txt !== state.lastRushText) {
+          rushTimeText.textContent = txt;
+          state.lastRushText = txt;
+        }
+      }
+
+      function updatePerfInstrumentation(nowMs) {
+        if (!devDrawer.open) return;
+        if (nowMs - state.lastPerfDomUpdateMs < 250) return;
+        state.lastPerfDomUpdateMs = nowMs;
+
+        const modCtx = state.cachedModCtx;
+        const shownWeight = getDisplayedWeight(nowMs, modCtx);
+        const tol = computeTolerance(state.order);
+
+        dbgTxState.textContent = state.txState;
+        dbgWeights.textContent = state.currentWeight.toFixed(1) + ' g / ' + shownWeight.toFixed(1) + ' g';
+        dbgActualBand.textContent =
+          (state.order.targetWeight - tol).toFixed(1) + ' – ' + (state.order.targetWeight + tol).toFixed(1) + ' g';
+        dbgGuideBand.textContent = state.guideMinG + ' – ' + state.guideMaxG + ' g';
+        dbgBagInfo.textContent =
+          state.bagState + ' (' + state.bagRemainingG.toFixed(1) + ' / ' + state.bagCapacityG + ' g)';
+        dbgTipInfo.textContent = state.rapidTipCount + ' (rest ' + state.bagRestSec.toFixed(2) + 's)';
+
+        const n = state.frameRingCount;
+        let p50 = 0;
+        let p95 = 0;
+        if (n > 0) {
+          for (let i = 0; i < n; i++) sortedIntervalsScratch[i] = frameIntervals[i];
+          const view = sortedIntervalsScratch.subarray(0, n);
+          view.sort();
+          p50 = view[Math.floor((n - 1) * 0.5)];
+          p95 = view[Math.min(n - 1, Math.floor((n - 1) * 0.95))];
+        }
+        perfFrameStats.textContent =
+          state.latestIntervalMs.toFixed(1) + ' / ' + p50.toFixed(1) + ' / ' + p95.toFixed(1) + ' ms';
+        perfParticleStats.textContent =
+          (state.activeStreamCount + state.activePerfectCount) +
+          ' (' + state.activeStreamCount + '+' + state.activePerfectCount + ') / ' +
+          (MAX_STREAM_PARTICLES + MAX_PERFECT_PARTICLES);
+        perfCanvasSize.textContent = canvas.width + ' x ' + canvas.height + ' (' + state.canvasDpr + 'x)';
+        perfLifecycle.textContent =
+          state.lifecycle.activeRafLoops + ' / ' +
+          state.lifecycle.cacheRebuilds + ' / ' +
+          state.lifecycle.resetCount + ' / ' +
+          state.lifecycle.nextOrderCount;
+      }
+
+      function renderResults(s) {
+        outcomeStamp.className = 'outcome-stamp';
+        const isPerfect = Math.abs(s.delta) <= TUNING.PERFECT_HIT_THRESHOLD_GRAMS;
+        if (isPerfect) {
+          outcomeStamp.classList.add('outcome-perfect');
+          verdictTitle.textContent = 'Perfect Bag!';
+        } else if (s.inBand) {
+          outcomeStamp.classList.add('outcome-inband');
+          verdictTitle.textContent = 'In Band';
+        } else if (s.overfilled) {
+          outcomeStamp.classList.add('outcome-overfill');
+          verdictTitle.textContent = 'Overfilled';
+        } else {
+          outcomeStamp.classList.add('outcome-underfill');
+          verdictTitle.textContent = 'Underfilled';
+        }
+
+        verdictLate.classList.toggle('hidden', !s.late);
+
+        const deltaSign = s.delta >= 0 ? '+' : '';
+        stampWeight.textContent =
+          s.finalWeight.toFixed(1) + ' g / ' + s.targetWeight + ' g (' + deltaSign + s.delta.toFixed(1) + ' g)';
+
+        settlementBox.classList.remove('hidden');
+        const rows = [
+          ['customerId', s.customerId],
+          ['finalWeight (true)', s.finalWeight.toFixed(2) + ' g'],
+          ['targetWeight', s.targetWeight.toFixed(2) + ' g'],
+          ['tolerance', '±' + s.tolerance.toFixed(2) + ' g'],
+          ['delta', deltaSign + s.delta.toFixed(2) + ' g'],
+          ['inBand / over / under', s.inBand + ' / ' + s.overfilled + ' / ' + s.underfilled],
+          ['accuracy', (s.accuracy * 100).toFixed(1) + '%'],
+          ['ingredientsCharged', String(s.ingredientsCharged)],
+          ['revenue (fixedSalePrice)', '$' + s.revenue],
+          ['unitCost', '$' + s.unitCost],
+          ['netProfit', '$' + s.netProfit],
+          ['late', String(s.late)]
+        ];
+        resultsTableBody.innerHTML = rows
+          .map(([k, v]) => '<tr><td>' + k + '</td><td>' + v + '</td></tr>')
+          .join('');
+        returnedJson.textContent = JSON.stringify(s, null, 2);
+      }
+
+      function syncDebugInputsFromState() {
+        inputCustomerId.value = state.order.customerId;
+        inputTargetWeight.value = state.order.targetWeight;
+        inputTolerancePct.value = state.order.tolerancePercentage;
+        inputSalePrice.value = state.order.fixedSalePrice;
+        inputIngredientPerGram.value = state.order.ingredientPerGram;
+        inputUnitCost.value = state.unitCost;
+        inputPourRate.value = state.steadyPourRateGps;
+        inputRampDur.value = state.rampInDurationSec;
+        inputRapidWin.value = state.rapidRestartWindowSec;
+        inputSurgeStep.value = state.tipSurgeStep;
+        inputSurgeMax.value = state.tipSurgeMax;
+        inputTipRecover.value = state.tipRecoveryRestSec;
+        inputBagCap.value = state.bagCapacityG;
+        inputAutoCommit.value = state.autoCommitDelaySec;
+        inputGuideWidth.value = state.guideWidthG;
+        inputGuideOffset.value = state.guideMaxOffsetRatio;
+        orderJson.textContent = JSON.stringify(state.order, null, 2);
+        updateOrderSlip();
+
+        presetButtons.querySelectorAll('button').forEach((btn) => {
+          btn.classList.toggle('active-preset', btn.dataset.presetId === state.activePresetId);
+        });
+      }
+
+      function buildModifierToggles() {
+        modifierToggles.innerHTML = '';
+        MODIFIER_CATALOG.forEach((mod) => {
+          const label = document.createElement('label');
+          label.className = 'mod-item';
+
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = state.activeModifierIds.includes(mod.id);
+          cb.dataset.modifierId = mod.id;
+
+          cb.addEventListener('change', () => {
+            if (cb.checked) {
+              if (!state.activeModifierIds.includes(mod.id)) state.activeModifierIds.push(mod.id);
+            } else {
+              state.activeModifierIds = state.activeModifierIds.filter((id) => id !== mod.id);
+            }
+            recomputeModifierEffects();
+            if (mod.id === 'rush_order') {
+              state.rushRemainingSec = cb.checked && !state.roundComplete ? TUNING.RUSH_ORDER_DURATION_SEC : null;
+              state.rushPauseRemainingSec = 0;
+              state.lastUrgencySecond = null;
+            }
+            updateRushDisplay();
+          });
+
+          const textWrap = document.createElement('div');
+          textWrap.innerHTML =
+            '<strong>' + mod.displayName + '</strong><br><span style="color:#a89982;">' + mod.description + '</span>';
+
+          label.appendChild(cb);
+          label.appendChild(textWrap);
+          modifierToggles.appendChild(label);
+        });
+      }
+
+      function buildPresetButtons() {
+        presetButtons.innerHTML = '';
+        ORDER_PRESETS.forEach((preset) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.presetId = preset.id;
+          btn.textContent = preset.label;
+          btn.addEventListener('click', () => {
+            state.activePresetId = preset.id;
+            state.order = { ...preset.order };
+            syncDebugInputsFromState();
+            resetMinigame(false);
+          });
+          presetButtons.appendChild(btn);
+        });
+      }
+
+      applyDebugBtn.addEventListener('click', () => {
+        const cid = (inputCustomerId.value || '').trim() || DEFAULT_ORDER.customerId;
+        const tw = Math.max(10, Number(inputTargetWeight.value) || DEFAULT_ORDER.targetWeight);
+        const tp = Math.min(0.5, Math.max(0.005, Number(inputTolerancePct.value) || DEFAULT_ORDER.tolerancePercentage));
+        const sp = Math.max(1, Number(inputSalePrice.value) || DEFAULT_ORDER.fixedSalePrice);
+        const ipg = Math.max(0.01, Number(inputIngredientPerGram.value) || DEFAULT_ORDER.ingredientPerGram);
+        const uc = Math.max(0, Number(inputUnitCost.value));
+
+        state.activePresetId = 'custom';
+        state.order = { customerId: cid, targetWeight: tw, tolerancePercentage: tp, fixedSalePrice: sp, ingredientPerGram: ipg };
+        state.unitCost = Number.isFinite(uc) ? uc : DEBUG_UNIT_COST;
+        state.steadyPourRateGps = Math.min(500, Math.max(20, Number(inputPourRate.value) || TUNING.BASELINE_POUR_RATE_GPS));
+        state.rampInDurationSec = Math.min(1, Math.max(0.02, Number(inputRampDur.value) || TUNING.RAMP_IN_DURATION_SEC));
+        state.rapidRestartWindowSec = Math.min(2, Math.max(0.1, Number(inputRapidWin.value) || TUNING.RAPID_RESTART_WINDOW_SEC));
+        state.tipSurgeStep = Math.min(2, Math.max(0, Number(inputSurgeStep.value)));
+        state.tipSurgeMax = Math.min(4, Math.max(0, Number(inputSurgeMax.value)));
+        state.tipRecoveryRestSec = Math.min(5, Math.max(0.2, Number(inputTipRecover.value) || TUNING.TIP_RECOVERY_REST_SEC));
+        state.bagCapacityG = Math.min(5000, Math.max(100, Number(inputBagCap.value) || TUNING.BAG_CAPACITY_G));
+        state.autoCommitDelaySec = Math.min(5, Math.max(0.3, Number(inputAutoCommit.value) || TUNING.AUTO_COMMIT_DELAY_SEC));
+        state.guideWidthG = Math.min(500, Math.max(80, Number(inputGuideWidth.value) || TUNING.GUIDE_ZONE_WIDTH_G));
+        state.guideMaxOffsetRatio = Math.min(0.9, Math.max(0, Number(inputGuideOffset.value)));
+        syncDebugInputsFromState();
+        resetMinigame(false);
+      });
+
+      // =====================================================================
+      // 12. PIXEL-ART 5x7 BITMAP GLYPHS (Crisp Scale Dial Numerals)
+      // =====================================================================
+      const GLYPHS_5X7 = {
+        '0': [0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E],
+        '1': [0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E],
+        '2': [0x0E, 0x11, 0x01, 0x06, 0x08, 0x10, 0x1F],
+        '3': [0x1F, 0x02, 0x04, 0x06, 0x01, 0x11, 0x0E],
+        '4': [0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02],
+        '5': [0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E],
+        '6': [0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E],
+        '7': [0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08],
+        '8': [0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E],
+        '9': [0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C],
+        '.': [0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x0C],
+        'g': [0x00, 0x00, 0x0F, 0x11, 0x0F, 0x01, 0x0E],
+        ' ': [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]
+      };
+
+      function drawPixelText(targetCtx, text, startX, startY, scale, color) {
+        targetCtx.fillStyle = color;
+        let x = Math.round(startX);
+        const y0 = Math.round(startY);
+        for (let c = 0; c < text.length; c++) {
+          const ch = text[c];
+          const rows = GLYPHS_5X7[ch] || GLYPHS_5X7[' '];
+          const charW = ch === '.' ? 3 : 5;
+          for (let r = 0; r < 7; r++) {
+            const bits = rows[r];
+            let col = 0;
+            while (col < 5) {
+              if (bits & (1 << (4 - col))) {
+                const startCol = col;
+                while (col < 5 && (bits & (1 << (4 - col)))) col++;
+                targetCtx.fillRect(x + startCol * scale, y0 + r * scale, (col - startCol) * scale, scale);
+              } else {
+                col++;
+              }
+            }
+          }
+          x += (charW + 1) * scale;
+        }
+      }
+
+      function measurePixelText(text, scale) {
+        let w = 0;
+        for (let c = 0; c < text.length; c++) {
+          const charW = text[c] === '.' ? 3 : 5;
+          w += (charW + 1) * scale;
+        }
+        return Math.max(0, w - scale);
+      }
+
+      // =====================================================================
+      // 13. CACHED STATIC SCENE LAYER (400 x 250 Offscreen Cache)
+      // =====================================================================
+      const CX = 200;
+      const DIAL_WIN_X = CX - 86;
+      const DIAL_WIN_Y = 154;
+      const DIAL_WIN_W = 172;
+      const DIAL_WIN_H = 68;
+      const DIAL_CX = CX;
+      const DIAL_CY = 217;
+      const DIAL_START_ANG = -Math.PI * 0.85;
+      const DIAL_END_ANG = -Math.PI * 0.15;
+      const DIAL_SPAN_ANG = DIAL_END_ANG - DIAL_START_ANG;
+
+      function weightToDialAngle(weightG) {
+        const ratio = Math.max(0, Math.min(1.04, weightG / TUNING.SCALE_MAX_G));
+        return DIAL_START_ANG + ratio * DIAL_SPAN_ANG;
+      }
+
+      function drawOutlinedRect(targetCtx, x, y, w, h, fill, outline) {
+        targetCtx.fillStyle = outline || '#241914';
+        targetCtx.fillRect(x, y, w, h);
+        targetCtx.fillStyle = fill;
+        targetCtx.fillRect(x + 1, y + 1, Math.max(0, w - 2), Math.max(0, h - 2));
+      }
+
+      let staticBgCanvas = null;
+      let sackCanvas = null;
+
+      function buildSackCache() {
+        state.lifecycle.cacheRebuilds++;
+        const sc = document.createElement('canvas');
+        sc.width = 92;
+        sc.height = 50;
+        const sctx = sc.getContext('2d');
+        if (!sctx) return null;
+        sctx.imageSmoothingEnabled = false;
+        sctx.translate(70, 24);
+        // Anonymous handled industrial sack (muted canvas tones + 1px #241914 outline)
+        drawOutlinedRect(sctx, -68, -22, 70, 44, '#ad8a5d');
+        sctx.fillStyle = '#c8aa7e';
+        sctx.fillRect(-66, -20, 60, 9);
+        sctx.fillStyle = '#7e5f3a';
+        sctx.fillRect(-66, 9, 66, 11);
+        sctx.fillStyle = '#5c4327';
+        sctx.fillRect(-64, 16, 62, 4);
+        // Rolled top cuff & folded cloth seams
+        sctx.fillRect(-60, -14, 1, 28);
+        sctx.fillRect(-10, -12, 10, 1);
+        sctx.fillRect(-16, 4, 16, 1);
+        // Sewn repair patch on lower flank + restrained dusty-pink corner stitch
+        drawOutlinedRect(sctx, -56, 3, 18, 12, '#967449');
+        sctx.fillStyle = '#3c2c1d';
+        sctx.fillRect(-54, 4, 2, 1);
+        sctx.fillRect(-44, 4, 2, 1);
+        sctx.fillRect(-54, 13, 2, 1);
+        drawOutlinedRect(sctx, -56, -13, 9, 6, '#a95a61');
+        // Faded industrial stencil band & terse batch mark (B-09)
+        sctx.fillStyle = '#4c3723';
+        sctx.fillRect(-39, -7, 24, 2);
+        sctx.fillRect(-39, -2, 3, 6);
+        sctx.fillRect(-35, -2, 2, 2);
+        sctx.fillRect(-31, -2, 4, 6);
+        sctx.fillRect(-25, -2, 4, 6);
+        // Pinched cloth pour opening + flour dust around lip
+        drawOutlinedRect(sctx, 0, -10, 15, 20, '#ad8a5d');
+        sctx.fillStyle = '#c8aa7e';
+        sctx.fillRect(1, -9, 12, 5);
+        sctx.fillStyle = '#e8dcc1';
+        sctx.fillRect(10, -8, 4, 16);
+        sackCanvas = sc;
+        return sc;
+      }
+
+      function buildStaticSceneCache() {
+        state.lifecycle.cacheRebuilds++;
+        const bg = document.createElement('canvas');
+        bg.width = SCENE_W;
+        bg.height = SCENE_H;
+        const bctx = bg.getContext('2d');
+        if (!bctx) return null;
+        bctx.imageSmoothingEnabled = false;
+
+        // 1. Confined After-Hours Basement Wall + Deep Outer Frame Shadows
+        bctx.fillStyle = '#191310';
+        bctx.fillRect(0, 0, SCENE_W, 206);
+        bctx.fillStyle = '#140f0d';
+        for (let y = 24; y < 206; y += 22) {
+          bctx.fillRect(0, y, SCENE_W, 1);
+        }
+        bctx.fillStyle = '#120d0b';
+        bctx.fillRect(0, 0, 44, 206);
+        bctx.fillRect(SCENE_W - 44, 0, 44, 206);
+
+        // 2. Hard Overhead Task Light Cone Focused on the Weighing Station
+        bctx.fillStyle = '#281e17';
+        bctx.beginPath();
+        bctx.moveTo(136, 0); bctx.lineTo(264, 0); bctx.lineTo(324, 206); bctx.lineTo(76, 206);
+        bctx.closePath();
+        bctx.fill();
+
+        bctx.fillStyle = '#38291e';
+        bctx.beginPath();
+        bctx.moveTo(156, 0); bctx.lineTo(244, 0); bctx.lineTo(286, 206); bctx.lineTo(114, 206);
+        bctx.closePath();
+        bctx.fill();
+
+        // Low warm doorway spill at lower-left frame edge
+        bctx.fillStyle = '#241a13';
+        bctx.fillRect(0, 152, 58, 54);
+        bctx.fillStyle = '#2d2017';
+        bctx.fillRect(0, 174, 34, 32);
+
+        // Deterministic 2x2 ordered dither along task-light edge (cached once)
+        bctx.fillStyle = '#443224';
+        for (let y = 16; y < 204; y += 2) {
+          const halfSpan = Math.round(38 + (y / 206) * 44);
+          for (let x = CX - halfSpan; x <= CX + halfSpan; x += 2) {
+            if (((x + y) & 2) === 0 && (x < CX - halfSpan + 8 || x > CX + halfSpan - 8)) {
+              bctx.fillRect(x, y, 1, 1);
+            }
+          }
+        }
+
+        // Overhead Industrial Task Shade
+        drawOutlinedRect(bctx, 172, -2, 56, 12, '#41464b');
+        bctx.fillStyle = '#656b70';
+        bctx.fillRect(174, 1, 52, 3);
+        bctx.fillStyle = '#e8a848';
+        bctx.fillRect(183, 9, 34, 3);
+
+        // 3. Scuffed Steel Workbench Surface + Repaired Scale Power Cable
+        bctx.fillStyle = '#241914';
+        bctx.fillRect(0, 206, SCENE_W, 2);
+        bctx.fillStyle = '#5e6469';
+        bctx.fillRect(0, 208, SCENE_W, 3);
+        bctx.fillStyle = '#454a4f';
+        bctx.fillRect(0, 211, SCENE_W, 5);
+        bctx.fillStyle = '#383d42';
+        bctx.fillRect(0, 216, SCENE_W, 24);
+        bctx.fillStyle = '#2b2f33';
+        bctx.fillRect(0, 240, SCENE_W, 10);
+
+        bctx.fillStyle = '#292c30';
+        bctx.fillRect(0, 208, 36, 42);
+        bctx.fillRect(SCENE_W - 36, 208, 36, 42);
+        bctx.fillStyle = '#4f555a';
+        const streaks = [
+          [44, 219, 34], [84, 226, 22], [308, 220, 40], [332, 232, 26], [52, 235, 28]
+        ];
+        for (let i = 0; i < streaks.length; i++) {
+          bctx.fillRect(streaks[i][0], streaks[i][1], streaks[i][2], 1);
+        }
+
+        // Repaired / taped cable trailing off right bench edge
+        bctx.fillStyle = '#241914';
+        bctx.fillRect(CX + 104, 217, 54, 4);
+        bctx.fillRect(CX + 154, 219, 56, 4);
+        bctx.fillStyle = '#4f4840';
+        bctx.fillRect(CX + 118, 216, 12, 6);
+
+        // Quiet settled flour dust on worktop
+        bctx.fillStyle = '#cbb995';
+        const dust = [
+          [56, 217, 3, 1], [69, 223, 2, 1], [82, 215, 2, 2], [93, 229, 3, 1],
+          [314, 215, 3, 1], [326, 224, 2, 2], [344, 218, 2, 1], [306, 233, 2, 1]
+        ];
+        for (let i = 0; i < dust.length; i++) {
+          bctx.fillRect(dust[i][0], dust[i][1], dust[i][2], dust[i][3]);
+        }
+
+        // 4. Grounded Scale Contact Shadow & Steel Analog Dial Scale Chassis
+        bctx.fillStyle = '#1f1713';
+        bctx.fillRect(CX - 108, 230, 216, 6);
+
+        drawOutlinedRect(bctx, CX - 104, 144, 208, 86, '#52585d');
+        bctx.fillStyle = '#737a80';
+        bctx.fillRect(CX - 103, 145, 206, 8);
+        bctx.fillStyle = '#92989d';
+        bctx.fillRect(CX - 101, 146, 168, 3);
+        // Bottom dark shadow skirt & rubber feet
+        bctx.fillStyle = '#383d42';
+        bctx.fillRect(CX - 103, 222, 206, 7);
+        drawOutlinedRect(bctx, CX - 94, 229, 18, 5, '#26201c');
+        drawOutlinedRect(bctx, CX + 76, 229, 18, 5, '#26201c');
+
+        // Scuffs, old inventory mark "04", & cloth-tape casing repair
+        bctx.fillStyle = '#3c4146';
+        bctx.fillRect(CX - 98, 174, 9, 1);
+        bctx.fillRect(CX - 95, 178, 6, 1);
+        bctx.fillStyle = '#8b806d';
+        bctx.fillRect(CX - 99, 198, 4, 6);
+        bctx.fillStyle = '#52585d';
+        bctx.fillRect(CX - 98, 199, 2, 4);
+        bctx.fillStyle = '#8b806d';
+        bctx.fillRect(CX - 93, 198, 1, 4);
+        bctx.fillRect(CX - 91, 198, 1, 6);
+        bctx.fillRect(CX - 93, 201, 3, 1);
+
+        // Taped casing repair on right flank
+        drawOutlinedRect(bctx, CX + 90, 178, 14, 22, '#463d33');
+        bctx.fillStyle = '#5b5043';
+        bctx.fillRect(CX + 91, 180, 12, 4);
+
+        // Flour residue gathered at top deck seam
+        bctx.fillStyle = '#cbb995';
+        bctx.fillRect(CX - 62, 152, 6, 1);
+        bctx.fillRect(CX + 50, 152, 8, 1);
+
+        // Four Corner Hex Rivets
+        const rivets = [
+          [CX - 98, 154], [CX + 95, 154], [CX - 98, 218], [CX + 95, 218]
+        ];
+        for (let i = 0; i < rivets.length; i++) {
+          bctx.fillStyle = '#241914';
+          bctx.fillRect(rivets[i][0], rivets[i][1], 3, 3);
+          bctx.fillStyle = '#858c92';
+          bctx.fillRect(rivets[i][0], rivets[i][1], 2, 2);
+        }
+
+        // Recessed Analog Dial Bezel & Aged Parchment Face
+        drawOutlinedRect(bctx, DIAL_WIN_X, DIAL_WIN_Y, DIAL_WIN_W, DIAL_WIN_H, '#161210');
+        drawOutlinedRect(bctx, DIAL_WIN_X + 3, DIAL_WIN_Y + 3, DIAL_WIN_W - 6, DIAL_WIN_H - 6, '#d9ccb0', '#2d241d');
+        bctx.fillStyle = '#cbb995';
+        bctx.fillRect(DIAL_WIN_X + 4, DIAL_WIN_Y + 4, DIAL_WIN_W - 8, 3);
+
+        staticBgCanvas = bg;
+        return bg;
+      }
+
+      // =====================================================================
+      // 14. DYNAMIC SCENE RENDERER (Zero per-frame allocations)
+      // =====================================================================
+      function renderCanvas(dt, nowMs) {
+        if (typeof ctx.setTransform === 'function') {
+          ctx.setTransform(state.canvasDpr, 0, 0, state.canvasDpr, 0, 0);
+        }
+        ctx.imageSmoothingEnabled = false;
+        if (!staticBgCanvas) buildStaticSceneCache();
+
+        const modCtx = state.cachedModCtx;
+        const shownWeight = getDisplayedWeight(nowMs, modCtx);
+
+        // 1. Blit Cached Static Bakery + Bench + Scale Chassis (1 drawImage)
+        if (staticBgCanvas) {
+          ctx.drawImage(staticBgCanvas, 0, 0);
+        } else {
+          ctx.fillStyle = '#241b16';
+          ctx.fillRect(0, 0, SCENE_W, SCENE_H);
+        }
+
+        // 2. Dynamic Scale Piston Mechanism + Weighing Pan (driven strictly by shownWeight)
+        const shownRatio = Math.min(1, shownWeight / TUNING.SCALE_MAX_G);
+        const panDrop = Math.round(shownRatio * 5 + state.panBounceY);
+        const panY = 124 + panDrop;
+
+        const pistonH = Math.max(4, 146 - (panY + 8));
+        drawOutlinedRect(ctx, CX - 16, panY + 8, 32, pistonH, '#494e53');
+        ctx.fillStyle = '#7d848a';
+        ctx.fillRect(CX - 13, panY + 9, 7, Math.max(2, pistonH - 2));
+        drawOutlinedRect(ctx, CX - 34, panY + 8, 5, pistonH, '#6e7479');
+        drawOutlinedRect(ctx, CX + 29, panY + 8, 5, pistonH, '#494e53');
+
+        // Brushed Stainless Weighing Platform
+        drawOutlinedRect(ctx, CX - 66, panY, 132, 9, '#7d848a');
+        ctx.fillStyle = '#adb3b8';
+        ctx.fillRect(CX - 65, panY + 1, 120, 2);
+        ctx.fillStyle = '#494e53';
+        ctx.fillRect(CX - 65, panY + 6, 130, 2);
+
+        // Contact Shadow Beneath Measuring Container
+        ctx.fillStyle = '#35393e';
+        ctx.fillRect(CX - 36, panY + 1, 72, 2);
+
+        // 3. Large Readable Analog Dial Face: Broad Green Guide + Coarse Ticks + Needle
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(DIAL_WIN_X + 4, DIAL_WIN_Y + 4, DIAL_WIN_W - 8, DIAL_WIN_H - 8);
+        ctx.clip();
+
+        // Full Dial Track Arc (muted bronze-gray background track)
+        ctx.strokeStyle = '#9c8e72';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.arc(DIAL_CX, DIAL_CY, 49, DIAL_START_ANG, DIAL_END_ANG);
+        ctx.stroke();
+
+        // Broad Green Guide Region (non-authoritative approximate neighborhood)
+        const gAngStart = weightToDialAngle(state.guideMinG);
+        const gAngEnd = weightToDialAngle(state.guideMaxG);
+        ctx.strokeStyle = '#4e8a5c';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.arc(DIAL_CX, DIAL_CY, 49, gAngStart, gAngEnd);
+        ctx.stroke();
+
+        // Coarse Graduations every 50g (minor) and 100g (major) across 0..1200g
+        for (let g = 0; g <= TUNING.SCALE_MAX_G; g += 50) {
+          const ang = weightToDialAngle(g);
+          const isMajor = g % 100 === 0;
+          const rOuter = 55;
+          const rInner = isMajor ? 43 : 48;
+          ctx.strokeStyle = isMajor ? '#241914' : '#6a5b4a';
+          ctx.lineWidth = isMajor ? 2 : 1;
+          ctx.beginPath();
+          ctx.moveTo(Math.round(DIAL_CX + Math.cos(ang) * rInner), Math.round(DIAL_CY + Math.sin(ang) * rInner));
+          ctx.lineTo(Math.round(DIAL_CX + Math.cos(ang) * rOuter), Math.round(DIAL_CY + Math.sin(ang) * rOuter));
+          ctx.stroke();
+        }
+
+        // Coarse Labels (0, 300, 600, 900, 1200) — never reveals order target
+        const labels = [0, 300, 600, 900, 1200];
+        for (let i = 0; i < labels.length; i++) {
+          const val = labels[i];
+          const ang = weightToDialAngle(val);
+          const tx = Math.round(DIAL_CX + Math.cos(ang) * 33);
+          const ty = Math.round(DIAL_CY + Math.sin(ang) * 33);
+          const str = String(val);
+          const tw = measurePixelText(str, 1);
+          drawPixelText(ctx, str, tx - Math.floor(tw / 2), ty - 3, 1, '#3d3025');
+        }
+
+        // Physical Analog Needle (strictly driven by shownWeight so Cheap Scale lags/rounds)
+        const needleAng = weightToDialAngle(shownWeight);
+        const nx = Math.round(DIAL_CX + Math.cos(needleAng) * 53);
+        const ny = Math.round(DIAL_CY + Math.sin(needleAng) * 53);
+        const mx = Math.round(DIAL_CX + Math.cos(needleAng) * 39);
+        const my = Math.round(DIAL_CY + Math.sin(needleAng) * 39);
+
+        // Needle shadow
+        ctx.strokeStyle = 'rgba(36, 25, 20, 0.28)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(DIAL_CX + 1, DIAL_CY + 1);
+        ctx.lineTo(nx + 1, ny + 1);
+        ctx.stroke();
+
+        // Dark steel needle shaft + crimson tip
+        ctx.strokeStyle = '#241914';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(DIAL_CX, DIAL_CY);
+        ctx.lineTo(mx, my);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#b9443f';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(mx, my);
+        ctx.lineTo(nx, ny);
+        ctx.stroke();
+
+        // Center Brass Pivot Cap
+        drawOutlinedRect(ctx, DIAL_CX - 4, DIAL_CY - 4, 8, 8, '#c9933c');
+        ctx.restore();
+
+        // Subtle Pending-Commit Brass Indicator Pip on Bezel Corner (zero weight info)
+        if (state.txState === 'pour_released_pending') {
+          ctx.fillStyle = '#e29d3e';
+          ctx.fillRect(DIAL_WIN_X + DIAL_WIN_W - 8, DIAL_WIN_Y + 6, 3, 3);
+        }
+
+        // 4. Clear Glass Measuring Beaker Resting on Scale Pan
+        const cupW = 68;
+        const cupH = 56;
+        const cupX = CX - Math.floor(cupW / 2);
+        const cupY = panY - cupH + 1;
+        const cupBottom = cupY + cupH - 4;
+
+        ctx.fillStyle = 'rgba(235, 229, 214, 0.19)';
+        ctx.fillRect(cupX + 2, cupY + 2, cupW - 4, cupH - 6);
+
+        // Authoritative Flour Mound inside Container (derived from true currentWeight)
+        const trueRatio = Math.min(1, state.currentWeight / TUNING.SCALE_MAX_G);
+        const flourH = Math.round(trueRatio * (cupH - 10));
+        const activeFlowRatio = state.isPouring
+          ? getEffectivePourRate(state.pourHeldSeconds, modCtx) / Math.max(1, state.steadyPourRateGps)
+          : state.trickleTimerSec > 0
+            ? state.lastFlowRatio * (state.trickleTimerSec / TUNING.TRICKLE_DURATION_SEC)
+            : 0;
+        const moundLift = flourH > 1 ? Math.min(8, Math.round(2 + trueRatio * 3 + activeFlowRatio * 2)) : 0;
+        const baseSurfY = cupBottom - flourH;
+        const peakY = Math.max(cupY + 4, baseSurfY - moundLift);
+
+        if (flourH > 0) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(cupX + 2, cupY + 2, cupW - 4, cupBottom - (cupY + 2));
+          ctx.clip();
+
+          ctx.fillStyle = '#efe2c6';
+          ctx.beginPath();
+          ctx.moveTo(cupX + 2, cupBottom);
+          ctx.lineTo(cupX + 2, baseSurfY + 1);
+          ctx.quadraticCurveTo(CX, peakY - moundLift, cupX + cupW - 2, baseSurfY + 1);
+          ctx.lineTo(cupX + cupW - 2, cupBottom);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = '#fbf4e4';
+          ctx.fillRect(CX - 13, peakY + 1, 22, Math.min(4, flourH));
+
+          ctx.fillStyle = '#d8c5a0';
+          ctx.fillRect(cupX + cupW - 10, baseSurfY + 2, 8, Math.max(0, flourH - 2));
+          if (flourH > 3) {
+            ctx.fillStyle = '#c2ad87';
+            ctx.fillRect(cupX + 2, cupBottom - 2, cupW - 4, 2);
+          }
+          ctx.restore();
+        }
+
+        // Fixed Coarse Container Graduations (300/600/900g reference marks — never target)
+        ctx.fillStyle = 'rgba(251, 244, 228, 0.44)';
+        for (let g = 300; g <= 900; g += 300) {
+          const markY = cupBottom - Math.round((g / TUNING.SCALE_MAX_G) * (cupH - 10));
+          ctx.fillRect(cupX + 5, markY, g === 600 ? 8 : 5, 1);
+        }
+
+        // Thick Glass Base Slab + Crisp Outlines + Wear Scratches
+        ctx.fillStyle = 'rgba(225, 220, 208, 0.42)';
+        ctx.fillRect(cupX + 1, cupBottom, cupW - 2, 3);
+        ctx.fillStyle = '#241914';
+        ctx.fillRect(cupX, cupY, cupW, 1);
+        ctx.fillRect(cupX, cupY, 1, cupH);
+        ctx.fillRect(cupX + cupW - 1, cupY, 1, cupH);
+        ctx.fillRect(cupX, cupY + cupH - 1, cupW, 1);
+        ctx.fillStyle = 'rgba(251, 244, 228, 0.56)';
+        ctx.fillRect(cupX + 3, cupY + 3, 2, cupH - 8);
+        ctx.fillStyle = 'rgba(251, 244, 228, 0.25)';
+        ctx.fillRect(cupX + cupW - 4, cupY + 5, 1, cupH - 10);
+        ctx.fillStyle = 'rgba(225, 220, 208, 0.34)';
+        ctx.fillRect(cupX + 17, cupY + 14, 1, 8);
+        ctx.fillRect(cupX + cupW - 13, cupY + 20, 1, 6);
+        ctx.fillStyle = '#dfd0b0';
+        ctx.fillRect(cupX + 10, cupY + 2, 9, 1);
+        ctx.fillRect(cupX + 12, cupY + 3, 5, 1);
+        ctx.fillStyle = '#e6d8b9';
+        ctx.fillRect(cupX - 2, cupY, cupW + 4, 2);
+        ctx.fillStyle = '#241914';
+        ctx.fillRect(cupX - 2, cupY - 1, cupW + 4, 1);
+
+        // Crumpled empty sack on lower-left bench when a bag just ran dry
+        if (state.emptyCollapseTimerSec > 0) {
+          drawOutlinedRect(ctx, 42, 198, 42, 11, '#7e5f3a');
+          ctx.fillStyle = '#5c4327';
+          ctx.fillRect(46, 202, 32, 3);
+          ctx.fillStyle = '#cbb995';
+          ctx.fillRect(83, 206, 5, 2);
+        }
+
+        // 5. Burlap Flour Sack (Fullness Scale + Sealed/Opening Tear Seam + Rapid-Tip Tilt)
+        if (!sackCanvas) buildSackCache();
+        const bagFillRatio = Math.max(0, Math.min(1, state.bagRemainingG / Math.max(1, state.bagCapacityG)));
+        const isSealedOrOpening = state.bagState === 'sealed' || state.bagState === 'opening' || state.bagState === 'empty';
+        const sackTremorX =
+          state.isPouring && modCtx.inputNoiseAmp > 0
+            ? Math.round(state.currentBurstFactor * 8)
+            : 0;
+        const tipKick = state.isPouring ? Math.min(0.18, state.rapidTipCount * 0.045) : 0;
+        const sackPivotX = 136 + sackTremorX;
+        const sackPivotY = 34;
+        const sackAngle = isSealedOrOpening
+          ? 0.0
+          : state.isPouring
+            ? 0.36 + tipKick
+            : activeFlowRatio > 0
+              ? 0.16
+              : 0.05;
+
+        ctx.save();
+        ctx.translate(sackPivotX, sackPivotY);
+        ctx.rotate(sackAngle);
+        if (isSealedOrOpening) {
+          // Full sealed replacement sack with prominent tear corner & live tear progress
+          if (sackCanvas) ctx.drawImage(sackCanvas, -70, -24);
+          // Folded sealed lip covering spout + tear seam corner tab
+          drawOutlinedRect(ctx, -2, -13, 18, 26, '#c8aa7e');
+          const tearShiftX = Math.round(state.tearProgress * 12);
+          const tearShiftY = Math.round(state.tearProgress * 7);
+          // Exposed flour glimpse as seam rips open
+          if (state.tearProgress > 0.08) {
+            ctx.fillStyle = '#fbf4e4';
+            ctx.fillRect(0, -10, 4 + Math.round(state.tearProgress * 6), Math.round(14 * state.tearProgress));
+          }
+          // Dashed tear seam guide
+          ctx.fillStyle = '#241914';
+          for (let ty = -10; ty <= 8; ty += 4) {
+            ctx.fillRect(1 + tearShiftX, ty + tearShiftY, 2, 2);
+          }
+          // Pull-corner tab
+          drawOutlinedRect(ctx, 6 + tearShiftX, -14 + tearShiftY, 12, 10, '#e29d3e');
+          ctx.fillStyle = '#fbf4e4';
+          ctx.fillRect(9 + tearShiftX, -11 + tearShiftY, 6, 2);
+        } else {
+          // Active open sack compresses vertically as remaining flour depletes
+          const bellyScaleY = 0.48 + 0.52 * bagFillRatio;
+          ctx.save();
+          ctx.scale(1, bellyScaleY);
+          if (sackCanvas) ctx.drawImage(sackCanvas, -70, -24);
+          ctx.restore();
+        }
+        ctx.restore();
+
+        // Spout world origin
+        const spoutX = Math.round(sackPivotX + Math.cos(sackAngle) * 14);
+        const spoutY = Math.round(sackPivotY + Math.sin(sackAngle) * 14);
+
+        // 6. Continuous Tapered Flour Stream + Pooled Particles
+        const streamEndY = Math.max(spoutY + 8, peakY);
+        if (activeFlowRatio > 0.04 && state.bagState === 'ready') {
+          const topW = Math.max(1, Math.round(5 * activeFlowRatio));
+          const botW = Math.max(1, Math.round(7 * activeFlowRatio));
+          const sway = modCtx.inputNoiseAmp > 0 && state.isPouring ? Math.round(state.currentBurstFactor * 5) : 0;
+          const endX = CX + sway;
+
+          const steps = Math.max(1, Math.floor((streamEndY - spoutY) / 4));
+          for (let s = 0; s <= steps; s++) {
+            const t = s / Math.max(1, steps);
+            const sx = Math.round(spoutX + (endX - spoutX) * t);
+            const sy = Math.round(spoutY + (streamEndY - spoutY) * t);
+            const sw = Math.max(1, Math.round(topW + (botW - topW) * t));
+            ctx.fillStyle = '#d8c5a0';
+            ctx.fillRect(sx - Math.floor(sw / 2) - 1, sy, sw + 2, 4);
+            ctx.fillStyle = state.isPouring ? '#fbf4e4' : '#efe2c6';
+            ctx.fillRect(sx - Math.floor(sw / 2), sy, sw, 4);
+          }
+
+          if (state.isPouring || cosmeticRand() < activeFlowRatio) {
+            const maxSpawn = state.cosmeticBudget === 'low' ? 1 : Math.max(1, Math.round(2 * activeFlowRatio));
+            const count = state.isPouring ? maxSpawn : 1;
+            for (let i = 0; i < count; i++) {
+              spawnStreamParticle(
+                spoutX + (cosmeticRand() - 0.5) * (modCtx.inputNoiseAmp > 0 ? 10 : 5),
+                spoutY + 2,
+                (cosmeticRand() - 0.5) * (modCtx.inputNoiseAmp > 0 ? 24 : 12),
+                125 + cosmeticRand() * 65,
+                false,
+                1
+              );
+            }
+            const puffChance = state.cosmeticBudget === 'low' ? 0.25 : 0.6;
+            if (state.isPouring && flourH > 2 && cosmeticRand() < puffChance) {
+              spawnStreamParticle(
+                endX + (cosmeticRand() - 0.5) * 8,
+                streamEndY - 1,
+                (cosmeticRand() - 0.5) * 30 * activeFlowRatio,
+                -14 - cosmeticRand() * 14,
+                true,
+                0.22
+              );
+            }
+          }
+        }
+
+        // Update & render pooled stream/puff particles (zero allocations)
+        let activeStream = 0;
+        ctx.fillStyle = '#efe2c6';
+        for (let i = 0; i < MAX_STREAM_PARTICLES; i++) {
+          const p = streamPool[i];
+          if (!p.active) continue;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          if (p.isPuff) {
+            p.life -= dt;
+            p.vy += 48 * dt;
+            if (p.life > 0) {
+              ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
+              activeStream++;
+            } else {
+              p.active = false;
+            }
+          } else if (p.y < streamEndY) {
+            ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 2);
+            activeStream++;
+          } else {
+            p.active = false;
+          }
+        }
+        state.activeStreamCount = activeStream;
+
+        // Update & render pooled Perfect Bag spark particles
+        let activePerf = 0;
+        for (let i = 0; i < MAX_PERFECT_PARTICLES; i++) {
+          const pp = perfectPool[i];
+          if (!pp.active) continue;
+          pp.x += pp.vx * dt;
+          pp.y += pp.vy * dt;
+          pp.vy += 120 * dt;
+          pp.life -= dt;
+          if (pp.life > 0) {
+            ctx.fillStyle = pp.color;
+            ctx.fillRect(Math.round(pp.x), Math.round(pp.y), 2, 2);
+            activePerf++;
+          } else {
+            pp.active = false;
+          }
+        }
+        state.activePerfectCount = activePerf;
+      }
+
+      // =====================================================================
+      // 15. MAIN LOOP (Single rAF Loop, Conservation, Auto-Commit & Transitions)
+      // =====================================================================
+      function tick(nowMs) {
+        const rawIntervalMs = Math.max(0, nowMs - state.lastFrameTimeMs);
+        state.latestIntervalMs = rawIntervalMs;
+        if (rawIntervalMs > 0) {
+          frameIntervals[state.frameRingIdx] = rawIntervalMs;
+          state.frameRingIdx = (state.frameRingIdx + 1) % FRAME_RING_SIZE;
+          if (state.frameRingCount < FRAME_RING_SIZE) state.frameRingCount++;
+        }
+
+        const dt = Math.min(TUNING.MAX_DT_SEC, rawIntervalMs / 1000);
+        state.lastFrameTimeMs = nowMs;
+        const modCtx = state.cachedModCtx;
+
+        if (state.emptyCollapseTimerSec > 0 && dt > 0) {
+          state.emptyCollapseTimerSec = Math.max(0, state.emptyCollapseTimerSec - dt);
+        }
+
+        // Settled result beat -> auto-advance to next order without click
+        if (state.roundComplete) {
+          if (state.resultHoldRemainingSec !== null && dt > 0) {
+            state.resultHoldRemainingSec -= dt;
+            if (state.resultHoldRemainingSec <= 0) {
+              advanceToNextOrder();
+            } else {
+              syncTransactionCue();
+            }
+          }
+          if (state.perfectPulseSec > 0 && dt > 0) state.perfectPulseSec = Math.max(0, state.perfectPulseSec - dt);
+          renderCanvas(dt, nowMs);
+          updatePerfInstrumentation(nowMs);
+          state.rafId = requestAnimationFrame(tick);
+          return;
+        }
+
+        // Rush Order hard deadline (pauses for 3s upon tearing open a replacement bag)
+        if (state.rushRemainingSec !== null && dt > 0) {
+          let deadlineDt = dt;
+          if (state.rushPauseRemainingSec > 0) {
+            const pauseUsed = Math.min(state.rushPauseRemainingSec, dt);
+            state.rushPauseRemainingSec = Math.max(0, state.rushPauseRemainingSec - pauseUsed);
+            deadlineDt = dt - pauseUsed;
+          }
+          if (deadlineDt > 0) {
+            state.rushRemainingSec -= deadlineDt;
+            if (state.rushRemainingSec <= 0) {
+              state.rushRemainingSec = 0;
+              settleCurrentOrder(true);
+              renderCanvas(dt, nowMs);
+              updatePerfInstrumentation(nowMs);
+              state.rafId = requestAnimationFrame(tick);
+              return;
+            }
+            const secCeil = Math.ceil(state.rushRemainingSec);
+            if (secCeil !== state.lastUrgencySecond) {
+              state.lastUrgencySecond = secCeil;
+              if (secCeil === 5) sound.playDeadlineTick(false);
+              else if (secCeil === 3 || secCeil === 2 || secCeil === 1) sound.playDeadlineTick(true);
+            }
+          }
+          updateRushDisplay();
+        }
+
+        // Active pour simulation with strict finite-bag mass conservation
+        if (state.isPouring && state.bagState === 'ready' && dt > 0) {
+          if (modCtx.inputNoiseAmp > 0) {
+            state.burstTimerSec += dt;
+            if (state.burstTimerSec >= TUNING.SHAKY_BURST_INTERVAL_SEC) {
+              state.burstTimerSec = 0;
+              state.currentBurstFactor = (gameplayRand() * 2 - 1) * modCtx.inputNoiseAmp;
+            }
+          } else {
+            state.currentBurstFactor = 0;
+          }
+
+          const rate = getEffectivePourRate(state.pourHeldSeconds, modCtx);
+          state.lastFlowRatio = rate / Math.max(1, state.steadyPourRateGps);
+          const requestedMass = Math.max(0, rate * dt);
+          const actualMass = Math.min(state.bagRemainingG, requestedMass);
+          state.currentWeight += actualMass;
+          state.bagRemainingG -= actualMass;
+          state.pourHeldSeconds += dt;
+          sound.setPourLevel(true, state.lastFlowRatio);
+
+          if (state.bagRemainingG <= 0.0001) {
+            handleBagDepleted();
+          }
+        } else {
+          if (state.trickleTimerSec > 0 && dt > 0) {
+            state.trickleTimerSec = Math.max(0, state.trickleTimerSec - dt);
+          }
+          if (dt > 0 && state.bagState === 'ready') {
+            state.bagRestSec += dt;
+            if (state.bagRestSec >= state.tipRecoveryRestSec && state.rapidTipCount > 0) {
+              state.rapidTipCount = 0;
+              syncTransactionCue();
+            }
+            if (state.txState === 'pour_released_pending' && state.autoCommitRemainingSec !== null) {
+              state.autoCommitRemainingSec -= dt;
+              if (state.autoCommitRemainingSec <= 0) {
+                state.autoCommitRemainingSec = 0;
+                settleCurrentOrder(false);
+              } else {
+                syncTransactionCue();
+              }
+            }
+          }
+        }
+
+        if (
+          state.weightHistory.length === 0 ||
+          nowMs - state.weightHistory[state.weightHistory.length - 1].timeMs >= 16
+        ) {
+          state.weightHistory.push({ timeMs: nowMs, weight: state.currentWeight });
+          const cutoff = nowMs - 2000;
+          while (state.weightHistory.length > 2 && state.weightHistory[1].timeMs < cutoff) {
+            state.weightHistory.shift();
+          }
+        }
+
+        if (state.perfectPulseSec > 0 && dt > 0) state.perfectPulseSec = Math.max(0, state.perfectPulseSec - dt);
+
+        if (dt > 0 && (Math.abs(state.panBounceY) > 0.01 || Math.abs(state.panBounceVel) > 0.01)) {
+          const accel = -420 * state.panBounceY - 24 * state.panBounceVel;
+          state.panBounceVel += accel * dt;
+          state.panBounceY += state.panBounceVel * dt;
+          if (Math.abs(state.panBounceY) < 0.05 && Math.abs(state.panBounceVel) < 0.2) {
+            state.panBounceY = 0;
+            state.panBounceVel = 0;
+          }
+        }
+
+        renderCanvas(dt, nowMs);
+        updatePerfInstrumentation(nowMs);
+        state.rafId = requestAnimationFrame(tick);
+      }
+
+      // =====================================================================
+      // 16. BOOTSTRAP
+      // =====================================================================
+      syncCanvasResolution();
+      buildStaticSceneCache();
+      buildSackCache();
+      buildModifierToggles();
+      buildPresetButtons();
+      syncDebugInputsFromState();
+      resetMinigame(true);
+      state.lifecycle.activeRafLoops = 1;
+      state.rafId = requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
